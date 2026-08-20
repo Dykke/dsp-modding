@@ -19,12 +19,16 @@ namespace PowerGridIsolator
     /// independently of whatever happens to the rest of the planet's
     /// grid.
     ///
-    /// Phase 1 (this commit): the merge-time group filter
-    /// (<see cref="PowerNetworkPatch"/>) only. With nothing tagged
-    /// (<see cref="GroupStore"/> empty), every pole is group 0, so the
-    /// mod is a complete no-op - bit-identical to vanilla. Phase 2 adds
-    /// the hotkey tagging tool and cross-save persistence; see
-    /// <c>cursor-stuff\plans\PowerGridIsolator-v1.0.0-initial.md</c>.
+    /// Phase 1: the merge-time group filter (<see cref="PowerNetworkPatch"/>).
+    /// With nothing tagged, every pole is group 0, so the patch alone is a
+    /// complete no-op - bit-identical to vanilla.
+    ///
+    /// Phase 2: the hotkey tagging tool (<see cref="TagTool"/>, driven from
+    /// <see cref="Update"/>/<see cref="OnGUI"/>) and cross-save persistence
+    /// (<see cref="SaveIO"/>, driven from <see cref="GameBeginHookPatch"/>/
+    /// <see cref="GameSaveHookPatch"/>). See
+    /// <c>cursor-stuff\plans\PowerGridIsolator-v1.0.0-initial.md</c> for
+    /// the full design.
     /// </summary>
     [BepInPlugin(GUID, NAME, VERSION)]
     [BepInProcess("DSPGAME.exe")]
@@ -53,6 +57,7 @@ namespace PowerGridIsolator
 
             PowerGridIsolatorLog.Info("[config] Loaded with config: enableIsolation=" + Config.EnableIsolation.Value
                 + ", maxGroups=" + Config.MaxGroups.Value
+                + ", toggleTagModeKey=" + Config.ToggleTagModeKey.Value
                 + ", debug=" + Config.DebugLog.Value);
 
             // 3. Apply Harmony patches.
@@ -60,7 +65,7 @@ namespace PowerGridIsolator
             {
                 _harmony = new Harmony(GUID);
                 _harmony.PatchAll(typeof(Plugin).Assembly);
-                PowerGridIsolatorLog.Info("[patch] Applied Harmony patches: PowerNetworkPatch.");
+                PowerGridIsolatorLog.Info("[patch] Applied Harmony patches: PowerNetworkPatch, GameBeginHookPatch, GameSaveHookPatch.");
             }
             catch (Exception ex)
             {
@@ -79,6 +84,8 @@ namespace PowerGridIsolator
         {
             string[][] targets = {
                 new[] { "PowerSystem", "OnNodeAdded" },
+                new[] { "GameMain", "Begin" },
+                new[] { "GameSave", "SaveCurrentGame" },
             };
             foreach (var t in targets)
             {
@@ -104,6 +111,16 @@ namespace PowerGridIsolator
                     PowerGridIsolatorLog.Error("[diag] Failed to inspect " + t[0] + "." + t[1] + ": " + ex.Message);
                 }
             }
+        }
+
+        private void Update()
+        {
+            TagTool.Update();
+        }
+
+        private void OnGUI()
+        {
+            TagTool.DrawOverlay();
         }
 
         private void OnDestroy()

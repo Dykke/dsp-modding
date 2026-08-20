@@ -18,9 +18,11 @@ namespace PowerGridIsolator
     /// "ungrouped / vanilla" and is never actually stored - only non-zero
     /// tags take up space in the map.
     ///
-    /// Persistence (surviving a save/reload) is a Phase 2 concern - see
-    /// the plan's Persistence/SaveIO.cs. This class is pure in-memory
-    /// state for now.
+    /// Persistence (surviving a save/reload) is handled by
+    /// <see cref="SaveIO"/>, which calls <see cref="Clear"/> +
+    /// <see cref="SetGroup"/> on load and <see cref="ExportAll"/> on save.
+    /// This class itself stays pure in-memory state - it has no idea a
+    /// save file exists.
     /// </summary>
     internal static class GroupStore
     {
@@ -50,6 +52,24 @@ namespace PowerGridIsolator
 
             if (groupId == 0) byEntity.Remove(entityId);
             else byEntity[entityId] = groupId;
+        }
+
+        /// <summary>Drops every tag on every planet. Called once per session (new game or load game) before <see cref="SaveIO"/> repopulates from the current save's sidecar file.</summary>
+        public static void Clear()
+        {
+            groupsByPlanet.Clear();
+        }
+
+        /// <summary>Every (planetId, entityId, groupId) triple currently tagged, for <see cref="SaveIO"/> to write out. Group 0 entries are never stored, so nothing here is ever "ungrouped".</summary>
+        public static IEnumerable<(int planetId, int entityId, int groupId)> ExportAll()
+        {
+            foreach (var planetEntry in groupsByPlanet)
+            {
+                foreach (var entityEntry in planetEntry.Value)
+                {
+                    yield return (planetEntry.Key, entityEntry.Key, entityEntry.Value);
+                }
+            }
         }
     }
 }

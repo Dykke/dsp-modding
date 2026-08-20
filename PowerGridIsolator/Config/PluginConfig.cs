@@ -1,4 +1,5 @@
 using BepInEx.Configuration;
+using UnityEngine;
 
 namespace PowerGridIsolator
 {
@@ -18,6 +19,9 @@ namespace PowerGridIsolator
         // -- General -------------------------------------------------------
         public readonly ConfigEntry<bool> EnableIsolation;
         public readonly ConfigEntry<int> MaxGroups;
+
+        // -- Hotkeys ---------------------------------------------------------
+        public readonly ConfigEntry<KeyboardShortcut> ToggleTagModeKey;
 
         // -- Diagnostics ---------------------------------------------------
         public readonly ConfigEntry<bool> DebugLog;
@@ -41,6 +45,16 @@ namespace PowerGridIsolator
                 "Highest selectable isolation group id (1-9 by default). " +
                 "Group 0 is always \"ungrouped / vanilla\" and is not counted " +
                 "against this limit.");
+
+            ToggleTagModeKey = config.Bind(
+                "Hotkeys",
+                "ToggleTagModeKey",
+                new KeyboardShortcut(KeyCode.G, KeyCode.LeftAlt),
+                "Toggle pole-tagging mode. While active: left-click a power pole to " +
+                "assign it to the current group, mouse-scroll changes the current " +
+                "group (1-MaxGroups), right-click a tagged pole clears it back to " +
+                "group 0 (vanilla). Works on already-built poles, not just newly " +
+                "placed ones.");
 
             // Rule 2: always present, off by default, gated + detailed.
             DebugLog = config.Bind(
