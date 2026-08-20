@@ -52,6 +52,13 @@
   <!--
     Game / BepInEx / Unity references. Private=false: we never copy
     BepInEx or Unity DLLs into our output directory.
+
+    NOTE: the template that new-mod.cmd copies from was missing the
+    Assembly-CSharp reference (fixed in the template 2026-08-20, but
+    this mod was scaffolded before that fix landed). Added here to
+    match every other mod in this workspace - the Harmony patches use
+    [HarmonyPatch(typeof(PowerSystem), ...)] which requires the C#
+    compiler to resolve PowerSystem/PowerNetwork/Node at compile time.
   -->
   <ItemGroup>
     <Reference Include="BepInEx">
@@ -78,6 +85,10 @@
       <HintPath>$(GameManagedDir)\UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <!--
@@ -92,6 +103,7 @@
     <Error Condition="!Exists('$(GameManagedDir)\netstandard.dll')" Text="netstandard.dll was not found under GameRoot '$(GameRoot)'." />
     <Error Condition="!Exists('$(GameManagedDir)\UnityEngine.dll')" Text="UnityEngine.dll was not found under GameRoot '$(GameRoot)'." />
     <Error Condition="!Exists('$(GameManagedDir)\UnityEngine.CoreModule.dll')" Text="UnityEngine.CoreModule.dll was not found under GameRoot '$(GameRoot)'." />
+    <Error Condition="!Exists('$(GameManagedDir)\Assembly-CSharp.dll')" Text="Assembly-CSharp.dll was not found under GameRoot '$(GameRoot)'." />
     <Error Condition="!Exists('$(GameManagedDir)\UnityEngine.InputLegacyModule.dll')" Text="UnityEngine.InputLegacyModule.dll was not found under GameRoot '$(GameRoot)'." />
   </Target>
 
