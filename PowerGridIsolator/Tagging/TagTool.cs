@@ -1,3 +1,4 @@
+using BepInEx.Configuration;
 using UnityEngine;
 
 namespace PowerGridIsolator
@@ -36,7 +37,23 @@ namespace PowerGridIsolator
                 return;
             }
 
-            if (Plugin.Config.ToggleTagModeKey.Value.IsDown())
+            KeyboardShortcut shortcut = Plugin.Config.ToggleTagModeKey.Value;
+
+            // Diagnostic: fires only on an actual press of the configured
+            // main key (Input.GetKeyDown is true for exactly one frame per
+            // physical press, so this is not per-frame spam), regardless
+            // of whether the modifier was also held. Added after a report
+            // that the hotkey silently never registered - this isolates
+            // "is the main key being detected at all" from "is the
+            // modifier combo/KeyboardShortcut.IsDown() the problem",
+            // without needing another guess-and-report round trip.
+            if (PowerGridIsolatorLog.IsDebugEnabled() && Input.GetKeyDown(shortcut.MainKey))
+            {
+                PowerGridIsolatorLog.Info("[diag] main key '" + shortcut.MainKey + "' pressed. "
+                    + "modifiersHeld=" + AllModifiersHeld(shortcut) + " shortcut.IsDown()=" + shortcut.IsDown());
+            }
+
+            if (shortcut.IsDown())
             {
                 if (active) Deactivate();
                 else Activate();
@@ -78,6 +95,15 @@ namespace PowerGridIsolator
             active = false;
             hoveredEntityId = 0;
             PowerGridIsolatorLog.Info("[tag] tag mode OFF");
+        }
+
+        private static bool AllModifiersHeld(KeyboardShortcut shortcut)
+        {
+            foreach (KeyCode modifier in shortcut.Modifiers)
+            {
+                if (!Input.GetKey(modifier)) return false;
+            }
+            return true;
         }
 
         private static void CycleGroup(int delta)
