@@ -28,10 +28,23 @@ namespace PowerGridIsolator
     /// don't fight vanilla" mechanism, not this workspace's own guess.
     ///
     /// While active: left-click a power pole to assign it to the current
-    /// group, mouse-scroll changes the current group (1-MaxGroups),
-    /// right-click a tagged pole clears it back to group 0 (vanilla).
-    /// Works on already-built poles, not just newly placed ones - see
+    /// group (selected via <see cref="TagWindow"/>'s button row - mouse-
+    /// scroll was tried first and dropped, see below), right-click a
+    /// tagged pole clears it back to group 0 (vanilla). Works on
+    /// already-built poles, not just newly placed ones - see
     /// <see cref="Tag"/>.
+    ///
+    /// Scroll-to-cycle-group was the original design but never fired even
+    /// once in-game (confirmed via log: zero `current group ->` lines
+    /// across a full test session while clicks worked correctly).
+    /// DSP's own camera zoom almost certainly reads the same
+    /// `Input.GetAxis("Mouse ScrollWheel")` value first and consumes it,
+    /// the same class of conflict `TagTool` had with vanilla click-to-
+    /// inspect before it became a real `BuildTool`. Rather than chase a
+    /// second raw-`Input` fight, group selection moved into
+    /// <see cref="TagWindow"/> - a small IMGUI window with a button per
+    /// group, matching the RateMonitor/DSPCalculator style of tool this
+    /// mod was pointed at as a UX reference.
     ///
     /// Pole picking: DSP already runs a global, per-tick raycast into the
     /// world regardless of build-tool state
@@ -48,6 +61,16 @@ namespace PowerGridIsolator
 
         public int CurrentGroup { get; private set; } = 1;
         public bool IsHoveringPole { get; private set; }
+
+        /// <summary>Called from <see cref="TagWindow"/>'s button row.</summary>
+        public void SetCurrentGroup(int group)
+        {
+            int max = Mathf.Max(1, Plugin.Config.MaxGroups.Value);
+            int clamped = Mathf.Clamp(group, 1, max);
+            if (clamped == CurrentGroup) return;
+            CurrentGroup = clamped;
+            PowerGridIsolatorLog.Info("[tag] current group -> " + CurrentGroup);
+        }
 
         public override bool DetermineActive()
         {
@@ -83,9 +106,12 @@ namespace PowerGridIsolator
             int hoveredEntityId = ResolveHoveredPole();
             IsHoveringPole = hoveredEntityId > 0;
 
-            float scroll = Input.GetAxis("Mouse ScrollWheel");
-            if (scroll > 0f) CycleGroup(1);
-            else if (scroll < 0f) CycleGroup(-1);
+            // Don't act on world clicks while the player is interacting
+            // with TagWindow's own buttons - Input.GetMouseButtonDown is a
+            // raw poll, unaffected by IMGUI's own button hit-testing, so
+            // without this a click on a group button would also tag
+            // whatever pole happens to be hovered underneath the window.
+            if (TagWindow.MouseOverWindow) return;
 
             if (hoveredEntityId > 0)
             {
@@ -100,15 +126,6 @@ namespace PowerGridIsolator
                     VFInput.UseMouseRight();
                 }
             }
-        }
-
-        private void CycleGroup(int delta)
-        {
-            int max = Mathf.Max(1, Plugin.Config.MaxGroups.Value);
-            CurrentGroup += delta;
-            if (CurrentGroup > max) CurrentGroup = 1;
-            if (CurrentGroup < 1) CurrentGroup = max;
-            PowerGridIsolatorLog.Info("[tag] current group -> " + CurrentGroup);
         }
 
         private int ResolveHoveredPole()
@@ -145,6 +162,21 @@ namespace PowerGridIsolator
             // PowerNetworkPatch's class doc and the plan's Q2).
             factory.powerSystem.OnNodeRemoving(nodeId);
             factory.powerSystem.OnNodeAdded(nodeId);
+
+            // The wire-line MESH is a separate, dirty-flag-cached render
+            // system (PowerSystemRenderer.connBuffer) - OnNodeAdded/
+            // OnNodeRemoving update the logical graph (Node.lines/.conns)
+            // but never touch that cache. The real construction/dismantle
+            // pathway (PowerSystem.NewNodeComponent/RemoveNodeComponent)
+            // additionally calls FactoryModel.RefreshPowerNodes() right
+            // after - the exact same call is needed here, or the wire
+            // still visually shows the old connection until something
+            // else incidentally triggers a refresh (confirmed via
+            // dsp-source-explorer against the decompile, not guessed).
+            if (planet != null && planet.factoryModel != null)
+            {
+                planet.factoryModel.RefreshPowerNodes();
+            }
 
             PowerGridIsolatorLog.Info("[tag] pole entityId=" + entityId + " planet=" + planetId
                 + " group " + oldGroup + " -> " + groupId);

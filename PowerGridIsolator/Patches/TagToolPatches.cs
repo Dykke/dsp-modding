@@ -1,5 +1,4 @@
 using HarmonyLib;
-using UnityEngine;
 
 namespace PowerGridIsolator
 {
@@ -69,20 +68,6 @@ namespace PowerGridIsolator
                 tool.IsEnable = true;
                 __result = true;
             }
-        }
-    }
-
-    /// <summary>Draws the small "tagging group N" status label while the tool is active. Called from <c>Plugin.OnGUI()</c>.</summary>
-    internal static class TagToolOverlay
-    {
-        public static void Draw()
-        {
-            TagTool tool = TagToolInitPatch.tool;
-            if (tool == null || !tool.active) return;
-
-            string status = tool.IsHoveringPole ? "pole under cursor" : "no pole under cursor";
-            string label = "PowerGridIsolator - tagging group " + tool.CurrentGroup + " (" + status + ")";
-            GUI.Label(new Rect(Screen.width / 2f - 180f, 40f, 360f, 24f), label);
         }
     }
 }

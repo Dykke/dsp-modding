@@ -121,7 +121,7 @@ namespace PowerGridIsolator
 
         private void OnGUI()
         {
-            TagToolOverlay.Draw();
+            TagWindow.OnGUI();
         }
 
         private void OnDestroy()

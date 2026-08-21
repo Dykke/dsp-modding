@@ -50,13 +50,11 @@ namespace PowerGridIsolator
                 "Hotkeys",
                 "ToggleTagModeKey",
                 new KeyboardShortcut(KeyCode.G, KeyCode.LeftControl),
-                "Toggle pole-tagging mode. While active: left-click a power pole to " +
-                "assign it to the current group, mouse-scroll changes the current " +
-                "group (1-MaxGroups), right-click a tagged pole clears it back to " +
-                "group 0 (vanilla). Works on already-built poles, not just newly " +
-                "placed ones. Default is Ctrl rather than Alt - Alt alone has " +
-                "OS-level menu/focus semantics on Windows that can make modifier " +
-                "combos using it unreliable in some windowed applications.");
+                "Toggle pole-tagging mode. While active, a small window shows the " +
+                "current group (pick 1-MaxGroups via its buttons): left-click a " +
+                "power pole to assign it to the current group, right-click a " +
+                "tagged pole clears it back to group 0 (vanilla). Works on " +
+                "already-built poles, not just newly placed ones.");
 
             // Rule 2: always present, off by default, gated + detailed.
             DebugLog = config.Bind(
