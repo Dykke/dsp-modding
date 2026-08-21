@@ -1,4 +1,6 @@
 using System;
+using System.Text;
+using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -60,7 +62,7 @@ namespace PowerGridIsolator
                 button.onClick += OnClick;
                 button.tips.corner = 8;
                 button.tips.tipTitle = "PowerGridIsolator";
-                button.tips.tipText = "Toggle pole-tagging mode (" + Plugin.Config.ToggleTagModeKey.Value + ")";
+                button.tips.tipText = "Toggle pole-tagging mode (" + FormatShortcut(Plugin.Config.ToggleTagModeKey.Value) + ")";
 
                 PowerGridIsolatorLog.Info("[ui] Quick-bar toggle button created.");
             }
@@ -74,6 +76,18 @@ namespace PowerGridIsolator
         {
             if (!Plugin.Config.EnableIsolation.Value) return;
             TagToolActivatePatch.RequestToggle();
+        }
+
+        /// <summary>"LeftControl + G", not KeyboardShortcut.ToString()'s own "G + LeftControl" - the modifier-first order matches how a shortcut is conventionally read/written (e.g. "Ctrl+C").</summary>
+        private static string FormatShortcut(KeyboardShortcut shortcut)
+        {
+            var sb = new StringBuilder();
+            foreach (KeyCode modifier in shortcut.Modifiers)
+            {
+                sb.Append(modifier).Append(" + ");
+            }
+            sb.Append(shortcut.MainKey);
+            return sb.ToString();
         }
 
         /// <summary>Finds any item whose prefab is a power pole/tower and returns its icon - avoids hardcoding a specific item id (e.g. Tesla Tower) that hasn't been verified against this decompile.</summary>

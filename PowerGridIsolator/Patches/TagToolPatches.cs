@@ -59,8 +59,20 @@ namespace PowerGridIsolator
                 return;
             }
 
-            bool hotkeyDown = toggleRequested || Plugin.Config.ToggleTagModeKey.Value.IsDown();
+            bool viaButton = toggleRequested;
+            bool viaHotkey = Plugin.Config.ToggleTagModeKey.Value.IsDown();
+            bool hotkeyDown = viaButton || viaHotkey;
             toggleRequested = false;
+
+            // Diagnostic: which entry point actually fired. Both funnel
+            // into the same log lines further down (tag mode ON/OFF), so
+            // a report of "the icon works but the hotkey doesn't" can't
+            // otherwise be distinguished from "both worked, one just went
+            // unnoticed" by reading the log alone.
+            if (hotkeyDown && PowerGridIsolatorLog.IsDebugEnabled())
+            {
+                PowerGridIsolatorLog.Info("[tag] toggle triggered via " + (viaButton ? "quick-bar button" : "hotkey"));
+            }
 
             if (tool.IsEnable && __instance.activeTool == tool)
             {
