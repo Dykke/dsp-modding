@@ -39,13 +39,28 @@ namespace PowerGridIsolator
     [HarmonyPatch(typeof(PlayerAction_Build), nameof(PlayerAction_Build.DetermineActive))]
     internal static class TagToolActivatePatch
     {
+        // Set by QuickBarButtonPatch's onClick handler so a mouse click on
+        // the in-game icon toggles tag mode through the exact same path
+        // as the hotkey - one toggle implementation, two entry points.
+        private static bool toggleRequested;
+
+        public static void RequestToggle()
+        {
+            toggleRequested = true;
+        }
+
         [HarmonyPostfix]
         private static void Postfix(PlayerAction_Build __instance, ref bool __result)
         {
             TagTool tool = TagToolInitPatch.tool;
-            if (tool == null || !Plugin.Config.EnableIsolation.Value) return;
+            if (tool == null || !Plugin.Config.EnableIsolation.Value)
+            {
+                toggleRequested = false;
+                return;
+            }
 
-            bool hotkeyDown = Plugin.Config.ToggleTagModeKey.Value.IsDown();
+            bool hotkeyDown = toggleRequested || Plugin.Config.ToggleTagModeKey.Value.IsDown();
+            toggleRequested = false;
 
             if (tool.IsEnable && __instance.activeTool == tool)
             {
@@ -64,6 +79,18 @@ namespace PowerGridIsolator
 
             if (hotkeyDown && __instance.blueprintMode == EBlueprintMode.None && VFInput.readyToBuild)
             {
+                // SetNoneCommand() alone only resets cmd.mode for this one
+                // tick - the vanilla DetermineActive() body above (which
+                // already ran, since this is a Postfix) re-derives
+                // cmd.mode from player.inhandItemId every single tick, so
+                // if the player still has any item selected/in-hand, it
+                // gets reasserted right back next tick and this tool's own
+                // DetermineActive() (controller.cmd.mode == 0) never
+                // passes - the window never appears, no matter how many
+                // times this Postfix runs. Also clearing the held item
+                // (mirrors RateMonitor's own EscLogic()) breaks that
+                // reassertion cycle for good, not just for one tick.
+                __instance.player.SetHandItems(0, 0);
                 __instance.player.controller.cmd.SetNoneCommand();
                 tool.IsEnable = true;
                 __result = true;

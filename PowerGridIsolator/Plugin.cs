@@ -69,7 +69,7 @@ namespace PowerGridIsolator
                 _harmony = new Harmony(GUID);
                 _harmony.PatchAll(typeof(Plugin).Assembly);
                 PowerGridIsolatorLog.Info("[patch] Applied Harmony patches: PowerNetworkPatch, GameBeginHookPatch, "
-                    + "GameSaveHookPatch, TagToolInitPatch, TagToolActivatePatch.");
+                    + "GameSaveHookPatch, TagToolInitPatch, TagToolActivatePatch, QuickBarButtonPatch.");
             }
             catch (Exception ex)
             {
@@ -92,6 +92,7 @@ namespace PowerGridIsolator
                 new[] { "GameSave", "SaveCurrentGame" },
                 new[] { "PlayerAction_Build", "Init" },
                 new[] { "PlayerAction_Build", "DetermineActive" },
+                new[] { "GameMain", "Start" },
             };
             foreach (var t in targets)
             {
