@@ -23,12 +23,15 @@ namespace PowerGridIsolator
     /// With nothing tagged, every pole is group 0, so the patch alone is a
     /// complete no-op - bit-identical to vanilla.
     ///
-    /// Phase 2: the hotkey tagging tool (<see cref="TagTool"/>, driven from
-    /// <see cref="Update"/>/<see cref="OnGUI"/>) and cross-save persistence
-    /// (<see cref="SaveIO"/>, driven from <see cref="GameBeginHookPatch"/>/
-    /// <see cref="GameSaveHookPatch"/>). See
-    /// <c>cursor-stuff\plans\PowerGridIsolator-v1.0.0-initial.md</c> for
-    /// the full design.
+    /// Phase 2: the hotkey tagging tool (<see cref="TagTool"/>, a real
+    /// <c>BuildTool</c> registered/activated via
+    /// <see cref="TagToolInitPatch"/>/<see cref="TagToolActivatePatch"/> -
+    /// not per-frame <c>Input</c> polling in <c>Update()</c>, see
+    /// <see cref="TagTool"/>'s class doc for why) and cross-save
+    /// persistence (<see cref="SaveIO"/>, driven from
+    /// <see cref="GameBeginHookPatch"/>/<see cref="GameSaveHookPatch"/>).
+    /// See <c>cursor-stuff\plans\PowerGridIsolator-v1.0.0-initial.md</c>
+    /// for the full design.
     /// </summary>
     [BepInPlugin(GUID, NAME, VERSION)]
     [BepInProcess("DSPGAME.exe")]
@@ -65,7 +68,8 @@ namespace PowerGridIsolator
             {
                 _harmony = new Harmony(GUID);
                 _harmony.PatchAll(typeof(Plugin).Assembly);
-                PowerGridIsolatorLog.Info("[patch] Applied Harmony patches: PowerNetworkPatch, GameBeginHookPatch, GameSaveHookPatch.");
+                PowerGridIsolatorLog.Info("[patch] Applied Harmony patches: PowerNetworkPatch, GameBeginHookPatch, "
+                    + "GameSaveHookPatch, TagToolInitPatch, TagToolActivatePatch.");
             }
             catch (Exception ex)
             {
@@ -86,6 +90,8 @@ namespace PowerGridIsolator
                 new[] { "PowerSystem", "OnNodeAdded" },
                 new[] { "GameMain", "Begin" },
                 new[] { "GameSave", "SaveCurrentGame" },
+                new[] { "PlayerAction_Build", "Init" },
+                new[] { "PlayerAction_Build", "DetermineActive" },
             };
             foreach (var t in targets)
             {
@@ -113,14 +119,9 @@ namespace PowerGridIsolator
             }
         }
 
-        private void Update()
-        {
-            TagTool.Update();
-        }
-
         private void OnGUI()
         {
-            TagTool.DrawOverlay();
+            TagToolOverlay.Draw();
         }
 
         private void OnDestroy()

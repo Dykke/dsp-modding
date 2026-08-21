@@ -1,67 +1,87 @@
-using BepInEx.Configuration;
 using UnityEngine;
 
 namespace PowerGridIsolator
 {
     /// <summary>
-    /// The interactive pole-tagging mode. Toggle with
-    /// <c>Config.ToggleTagModeKey</c>, then while active: left-click a
-    /// power pole to assign it to the current group, mouse-scroll changes
-    /// the current group (1-MaxGroups), right-click a tagged pole clears
-    /// it back to group 0 (vanilla). Works on already-built poles, not
-    /// just newly placed ones - see <see cref="Tag"/>.
+    /// The interactive pole-tagging mode, implemented as a real
+    /// <c>BuildTool</c> subclass - not a bare per-frame poll in
+    /// <c>MonoBehaviour.Update()</c> (the original Phase 2 design).
+    ///
+    /// That original design worked for detecting the hovered pole, but a
+    /// real in-game test showed left-clicking a pole ALSO opened DSP's own
+    /// vanilla "Tesla Tower" inspect panel at the same time - both this
+    /// mod's click handling and DSP's own click-to-inspect handling were
+    /// reacting to the same raw click independently, since nothing told
+    /// DSP the player was in a different interaction mode.
+    ///
+    /// Root cause, confirmed against the decompile:
+    /// <c>PlayerAction_Inspect.cs:350</c> gates its own click-to-inspect
+    /// eligibility on <c>actionBuild.activeTool == null</c> - i.e. vanilla
+    /// inspect-click is already designed to defer to an active build tool.
+    /// This mod just never registered as one. Fixed by registering as a
+    /// genuine <c>BuildTool</c> (<see cref="TagToolPatches"/> hooks
+    /// <c>PlayerAction_Build.Init</c> to add this to <c>tools[]</c> and
+    /// <c>PlayerAction_Build.DetermineActive</c> to activate it on the
+    /// hotkey), matching the proven pattern in
+    /// `cursor-stuff\sample-working-mods\DSP_Mod_Support-main-Starfi5h\RateMonitor\src\Patches\SelectionTool.cs`/`SelectionTool_Patches.cs`
+    /// - a published, working mod using the exact same "click a building,
+    /// don't fight vanilla" mechanism, not this workspace's own guess.
+    ///
+    /// While active: left-click a power pole to assign it to the current
+    /// group, mouse-scroll changes the current group (1-MaxGroups),
+    /// right-click a tagged pole clears it back to group 0 (vanilla).
+    /// Works on already-built poles, not just newly placed ones - see
+    /// <see cref="Tag"/>.
     ///
     /// Pole picking: DSP already runs a global, per-tick raycast into the
     /// world regardless of build-tool state
     /// (<c>GameMain.mainPlayer.controller.cmd.raycast</c>, a
-    /// <c>RaycastLogic</c> populated every frame by the game itself - see
-    /// `RaycastLogic.cs:219`'s `GameTick()`). No custom `BuildTool`
-    /// subclass or raw `Physics.Raycast` needed; this mod just reads
+    /// <c>RaycastLogic</c> populated every frame by the game itself). No
+    /// custom <c>Physics.Raycast</c> needed; this mod just reads
     /// `raycast.castEntity.id`, the same way DSP's own
-    /// `PlayerAction_Inspect` (building-panel hover/click) already does.
-    ///
-    /// Driven from <c>Plugin.Update()</c>/<c>Plugin.OnGUI()</c> - this
-    /// class holds no MonoBehaviour of its own.
+    /// `PlayerAction_Inspect` (building-panel hover) already does.
     /// </summary>
-    internal static class TagTool
+    internal sealed class TagTool : BuildTool
     {
-        private static bool active;
-        private static int currentGroup = 1;
-        private static int hoveredEntityId;
+        /// <summary>Set by <see cref="TagToolPatches"/> on hotkey press; cleared on <see cref="_OnClose"/>.</summary>
+        public bool IsEnable { get; set; }
 
-        public static void Update()
+        public int CurrentGroup { get; private set; } = 1;
+        public bool IsHoveringPole { get; private set; }
+
+        public override bool DetermineActive()
         {
-            if (!Plugin.Config.EnableIsolation.Value)
+            // Same guard SelectionTool.DetermineActive uses: only take
+            // over as the active tool while nothing else (blueprint mode,
+            // an in-progress build command) already has the player's
+            // input.
+            return IsEnable && actionBuild.blueprintMode == EBlueprintMode.None && controller.cmd.mode == 0;
+        }
+
+        protected override void _OnOpen()
+        {
+            IsHoveringPole = false;
+            PowerGridIsolatorLog.Info("[tag] tag mode ON, current group=" + CurrentGroup);
+        }
+
+        protected override void _OnClose()
+        {
+            IsEnable = false;
+            IsHoveringPole = false;
+            PowerGridIsolatorLog.Info("[tag] tag mode OFF");
+        }
+
+        protected override void _OnTick(long time)
+        {
+            if (VFInput.escape)
             {
-                if (active) Deactivate();
+                IsEnable = false;
+                _Close();
                 return;
             }
 
-            KeyboardShortcut shortcut = Plugin.Config.ToggleTagModeKey.Value;
-
-            // Diagnostic: fires only on an actual press of the configured
-            // main key (Input.GetKeyDown is true for exactly one frame per
-            // physical press, so this is not per-frame spam), regardless
-            // of whether the modifier was also held. Added after a report
-            // that the hotkey silently never registered - this isolates
-            // "is the main key being detected at all" from "is the
-            // modifier combo/KeyboardShortcut.IsDown() the problem",
-            // without needing another guess-and-report round trip.
-            if (PowerGridIsolatorLog.IsDebugEnabled() && Input.GetKeyDown(shortcut.MainKey))
-            {
-                PowerGridIsolatorLog.Info("[diag] main key '" + shortcut.MainKey + "' pressed. "
-                    + "modifiersHeld=" + AllModifiersHeld(shortcut) + " shortcut.IsDown()=" + shortcut.IsDown());
-            }
-
-            if (shortcut.IsDown())
-            {
-                if (active) Deactivate();
-                else Activate();
-            }
-
-            if (!active) return;
-
-            hoveredEntityId = ResolveHoveredPole();
+            int hoveredEntityId = ResolveHoveredPole();
+            IsHoveringPole = hoveredEntityId > 0;
 
             float scroll = Input.GetAxis("Mouse ScrollWheel");
             if (scroll > 0f) CycleGroup(1);
@@ -69,76 +89,43 @@ namespace PowerGridIsolator
 
             if (hoveredEntityId > 0)
             {
-                if (Input.GetMouseButtonDown(0)) Tag(hoveredEntityId, currentGroup);
-                else if (Input.GetMouseButtonDown(1)) Tag(hoveredEntityId, 0);
+                if (Input.GetMouseButtonDown(0))
+                {
+                    Tag(hoveredEntityId, CurrentGroup);
+                    VFInput.UseMouseLeft();
+                }
+                else if (Input.GetMouseButtonDown(1))
+                {
+                    Tag(hoveredEntityId, 0);
+                    VFInput.UseMouseRight();
+                }
             }
         }
 
-        public static void DrawOverlay()
-        {
-            if (!active) return;
-
-            string status = hoveredEntityId > 0 ? "pole under cursor" : "no pole under cursor";
-            string label = "PowerGridIsolator - tagging group " + currentGroup + " (" + status + ")";
-            GUI.Label(new Rect(Screen.width / 2f - 180f, 40f, 360f, 24f), label);
-        }
-
-        private static void Activate()
-        {
-            active = true;
-            hoveredEntityId = 0;
-            PowerGridIsolatorLog.Info("[tag] tag mode ON, current group=" + currentGroup);
-        }
-
-        private static void Deactivate()
-        {
-            active = false;
-            hoveredEntityId = 0;
-            PowerGridIsolatorLog.Info("[tag] tag mode OFF");
-        }
-
-        private static bool AllModifiersHeld(KeyboardShortcut shortcut)
-        {
-            foreach (KeyCode modifier in shortcut.Modifiers)
-            {
-                if (!Input.GetKey(modifier)) return false;
-            }
-            return true;
-        }
-
-        private static void CycleGroup(int delta)
+        private void CycleGroup(int delta)
         {
             int max = Mathf.Max(1, Plugin.Config.MaxGroups.Value);
-            currentGroup += delta;
-            if (currentGroup > max) currentGroup = 1;
-            if (currentGroup < 1) currentGroup = max;
-            PowerGridIsolatorLog.Info("[tag] current group -> " + currentGroup);
+            CurrentGroup += delta;
+            if (CurrentGroup > max) CurrentGroup = 1;
+            if (CurrentGroup < 1) CurrentGroup = max;
+            PowerGridIsolatorLog.Info("[tag] current group -> " + CurrentGroup);
         }
 
-        private static int ResolveHoveredPole()
+        private int ResolveHoveredPole()
         {
-            Player player = GameMain.mainPlayer;
-            if (player == null || player.controller == null) return 0;
-
-            RaycastLogic raycast = player.controller.cmd.raycast;
+            RaycastLogic raycast = controller.cmd.raycast;
             if (raycast == null) return 0;
 
             int entityId = raycast.castEntity.id;
             if (entityId <= 0) return 0;
-
-            PlanetFactory factory = player.controller.cmd.factory;
             if (factory == null || factory.entityPool == null) return 0;
             if (entityId >= factory.entityPool.Length) return 0;
 
             return factory.entityPool[entityId].powerNodeId > 0 ? entityId : 0;
         }
 
-        private static void Tag(int entityId, int groupId)
+        private void Tag(int entityId, int groupId)
         {
-            Player player = GameMain.mainPlayer;
-            if (player == null || player.controller == null) return;
-
-            PlanetFactory factory = player.controller.cmd.factory;
             if (factory == null || factory.entityPool == null || factory.powerSystem == null) return;
             if (entityId <= 0 || entityId >= factory.entityPool.Length) return;
 

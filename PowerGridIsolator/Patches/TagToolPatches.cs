@@ -1,0 +1,88 @@
+using HarmonyLib;
+using UnityEngine;
+
+namespace PowerGridIsolator
+{
+    /// <summary>
+    /// Registers <see cref="TagTool"/> into <c>PlayerAction_Build.tools[]</c>
+    /// and toggles it active on the configured hotkey - see
+    /// <see cref="TagTool"/>'s class doc for why this (not per-frame
+    /// <c>Input</c> polling in a bare <c>Update()</c>) is required.
+    ///
+    /// Pattern mirrors `SelectionTool_Patches.cs` from the RateMonitor
+    /// reference mod already in this repo
+    /// (`cursor-stuff\sample-working-mods\DSP_Mod_Support-main-Starfi5h\RateMonitor\`),
+    /// simplified: no drag-select, no cold-start "activate next tick"
+    /// bookkeeping - just "hotkey down while inactive -> become the active
+    /// tool" / "hotkey down while already active -> deactivate".
+    /// </summary>
+    [HarmonyPatch(typeof(PlayerAction_Build), nameof(PlayerAction_Build.Init))]
+    internal static class TagToolInitPatch
+    {
+        internal static TagTool tool;
+
+        [HarmonyPostfix]
+        private static void Postfix(PlayerAction_Build __instance)
+        {
+            BuildTool[] existing = __instance.tools;
+            if (existing == null) return;
+
+            BuildTool[] extended = new BuildTool[existing.Length + 1];
+            existing.CopyTo(extended, 0);
+            tool = new TagTool();
+            extended[extended.Length - 1] = tool;
+            __instance.tools = extended;
+
+            PowerGridIsolatorLog.Info("[tag] TagTool registered into PlayerAction_Build.tools. Total: " + extended.Length);
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerAction_Build), nameof(PlayerAction_Build.DetermineActive))]
+    internal static class TagToolActivatePatch
+    {
+        [HarmonyPostfix]
+        private static void Postfix(PlayerAction_Build __instance, ref bool __result)
+        {
+            TagTool tool = TagToolInitPatch.tool;
+            if (tool == null || !Plugin.Config.EnableIsolation.Value) return;
+
+            bool hotkeyDown = Plugin.Config.ToggleTagModeKey.Value.IsDown();
+
+            if (tool.IsEnable && __instance.activeTool == tool)
+            {
+                if (hotkeyDown)
+                {
+                    // Next tick, this tool's own DetermineActive() (which
+                    // reads IsEnable) returns false, and the engine's own
+                    // tool-lifecycle management closes it - no need to
+                    // call _Close() ourselves from outside the tool.
+                    tool.IsEnable = false;
+                    return;
+                }
+                __result = true;
+                return;
+            }
+
+            if (hotkeyDown && __instance.blueprintMode == EBlueprintMode.None && VFInput.readyToBuild)
+            {
+                __instance.player.controller.cmd.SetNoneCommand();
+                tool.IsEnable = true;
+                __result = true;
+            }
+        }
+    }
+
+    /// <summary>Draws the small "tagging group N" status label while the tool is active. Called from <c>Plugin.OnGUI()</c>.</summary>
+    internal static class TagToolOverlay
+    {
+        public static void Draw()
+        {
+            TagTool tool = TagToolInitPatch.tool;
+            if (tool == null || !tool.active) return;
+
+            string status = tool.IsHoveringPole ? "pole under cursor" : "no pole under cursor";
+            string label = "PowerGridIsolator - tagging group " + tool.CurrentGroup + " (" + status + ")";
+            GUI.Label(new Rect(Screen.width / 2f - 180f, 40f, 360f, 24f), label);
+        }
+    }
+}
