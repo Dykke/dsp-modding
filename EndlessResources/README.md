@@ -3,7 +3,6 @@
 > Planet veins, oil, and ILS / PLS station stock never run dry - the
 > sources you build on never need re-balancing or replacing.
 
-**Author:** `zicarius`
 **Version:** 1.0.0
 **Game:** Dyson Sphere Program 0.9.27+ and 0.10.33+
 **Loader:** BepInEx 5.4.17+
@@ -145,7 +144,6 @@ MIT. See `LICENSE` for the full text.
 
 ## Credits
 
-- `EndlessResources` by `zicarius`.
 - Interoperates with PlanetMinerFast by valoneu via an optional
   compatibility layer (that mod is not required and not bundled).
 

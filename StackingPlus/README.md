@@ -3,7 +3,6 @@
 > Raise Dyson Sphere Program's cargo stacking caps beyond vanilla 4x, with an
 > optional belt-speed boost.
 
-**Author:** `zicarius`
 **Version:** 0.1.0
 **Game:** Dyson Sphere Program (current Steam release)
 **Loader:** BepInEx 5.4.17+
@@ -160,10 +159,6 @@ wrong-tier:**
 ## License
 
 MIT - see [`LICENSE`](LICENSE).
-
-## Credits
-
-- `StackingPlus` by `zicarius`.
 
 ### Support
 
