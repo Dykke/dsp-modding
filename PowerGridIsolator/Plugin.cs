@@ -19,19 +19,16 @@ namespace PowerGridIsolator
     /// independently of whatever happens to the rest of the planet's
     /// grid.
     ///
-    /// Phase 1: the merge-time group filter (<see cref="PowerNetworkPatch"/>).
-    /// With nothing tagged, every pole is group 0, so the patch alone is a
-    /// complete no-op - bit-identical to vanilla.
-    ///
-    /// Phase 2: the hotkey tagging tool (<see cref="TagTool"/>, a real
-    /// <c>BuildTool</c> registered/activated via
+    /// Two parts work together: the merge-time group filter
+    /// (<see cref="PowerNetworkPatch"/> - with nothing tagged, every pole
+    /// is group 0, so the patch alone is a complete no-op, bit-identical
+    /// to vanilla), and the hotkey tagging tool (<see cref="TagTool"/>, a
+    /// real <c>BuildTool</c> registered/activated via
     /// <see cref="TagToolInitPatch"/>/<see cref="TagToolActivatePatch"/> -
     /// not per-frame <c>Input</c> polling in <c>Update()</c>, see
-    /// <see cref="TagTool"/>'s class doc for why) and cross-save
+    /// <see cref="TagTool"/>'s class doc for why) plus cross-save
     /// persistence (<see cref="SaveIO"/>, driven from
     /// <see cref="GameBeginHookPatch"/>/<see cref="GameSaveHookPatch"/>).
-    /// See <c>cursor-stuff\plans\PowerGridIsolator-v1.0.0-initial.md</c>
-    /// for the full design.
     /// </summary>
     [BepInPlugin(GUID, NAME, VERSION)]
     [BepInProcess("DSPGAME.exe")]

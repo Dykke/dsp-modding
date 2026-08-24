@@ -10,16 +10,11 @@ namespace PowerGridIsolator
     /// <summary>
     /// Clones DSP's own "infinite energy" toggle button (mecha energy
     /// bar) into a second, independent button that opens/closes tag mode
-    /// on click - a discoverable alternative to memorizing the hotkey,
-    /// same idea as RateMonitor's own <c>QuickBarButton.cs</c> (this
-    /// mod's `enable quick bar button` UX reference), whose exact
-    /// clone-and-reposition technique this mirrors.
+    /// on click - a discoverable alternative to the hotkey.
     ///
     /// `GameMain.Start()` is `private`, so it can't be named via
     /// `nameof()` from another class (`CS0122`) - patched by string
-    /// instead, same reason this mod's own diagnostic dump uses
-    /// `AccessTools.Method(type, "Name")` for anything not guaranteed
-    /// public.
+    /// instead.
     /// </summary>
     [HarmonyPatch(typeof(GameMain), "Start")]
     internal static class QuickBarButtonPatch

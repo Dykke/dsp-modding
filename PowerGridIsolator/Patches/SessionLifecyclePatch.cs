@@ -19,11 +19,6 @@ namespace PowerGridIsolator
     /// both this load side and <see cref="GameSaveHookPatch"/>'s save side
     /// so the two can never resolve to different sidecar files for the same
     /// save.
-    ///
-    /// Pattern confirmed against a working published mod already in this
-    /// repo's reference corpus
-    /// (`cursor-stuff\sample-working-mods\DysonSphereMods-main\src\VesselTrails\VesselTrails.cs`),
-    /// not invented from scratch.
     /// </summary>
     [HarmonyPatch(typeof(GameMain), "Begin")]
     internal static class GameBeginHookPatch

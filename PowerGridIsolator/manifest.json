@@ -1,0 +1,9 @@
+{
+    "name": "PowerGridIsolator",
+    "version_number": "1.0.0",
+    "website_url": "https://github.com/Dykke/dsp-modding",
+    "description": "Tag power poles into numbered isolation groups so they never auto-merge into the main grid, even in wire range. Hotkey or quick-bar toggle, drag-select with a live terrain-conforming highlight, works retroactively on existing grids.",
+    "dependencies": [
+        "xiaoye97-BepInEx-5.4.17"
+    ]
+}

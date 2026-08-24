@@ -12,9 +12,9 @@ namespace PowerGridIsolator
     /// No spare field exists on <c>PowerNodeComponent</c>,
     /// <c>PowerNetworkStructures.Node</c>, or <c>PowerNetwork</c> to
     /// piggyback a group id on without breaking the vanilla save format's
-    /// Export/Import layout (confirmed via decompile), so this mod keeps
-    /// its own external tracking here rather than touching the game's
-    /// save data. Group 0 (the default for any entity never tagged) means
+    /// Export/Import layout, so this mod keeps its own external tracking
+    /// here rather than touching the game's save data. Group 0 (the
+    /// default for any entity never tagged) means
     /// "ungrouped / vanilla" and is never actually stored - only non-zero
     /// tags take up space in the map.
     ///
