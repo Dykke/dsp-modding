@@ -1,10 +1,31 @@
 # Changelog
 
-All notable changes to this mod are documented here. The format is
-based on [Keep a Changelog](https://keepachangelog.com/) and the
-project follows [Semantic Versioning](https://semver.org/).
+## [1.1.2] - 2026-08-27
 
-## [1.0.0] - 2026-08-11 - Initial release
+### Fixed
+- ILS / PLS In Transit corruption (negative orders). Patch D on
+  `StationComponent.DetermineDispatch` now restores only `count` and
+  `inc` after dispatch. It no longer restores `localOrder` /
+  `remoteOrder`. Restoring those fields left Remote Receiver slots with
+  huge negative In Transit values, permanent phantom demand, and
+  Current climbing far past Limit - which made the slot look full but
+  logistics unusable.
+
+### Added
+- `General > HealNegativeStationOrders` (default `true`). On each
+  game load / new game, clamps negative `localOrder` / `remoteOrder`
+  to 0 only on Demand-side slots (Local Demand / Remote Receiver).
+  Supply-side negatives are normal outbound bookings and are left
+  alone, so the toggle is safe to leave on. Heals saves poisoned by
+  older builds without dismantling stations. Does not change item
+  counts or limits.
+
+### Changed
+- Patch A / PlanetMinerFast compat debug logging is first-fire only
+  again (per-tick spam with `DebugLog` on could grow LogOutput to
+  hundreds of MB).
+
+## [1.0.0] - 2026-08-11
 
 ### Added
 - First public release.
@@ -20,14 +41,5 @@ project follows [Semantic Versioning](https://semver.org/).
   `StationComponent.DetermineDispatch`).
 - PlanetMinerFast compatibility layer (snapshot/restore on its
   `OnSlowTick`, applied via reflection; no-op if not installed).
-- 6 General config toggles + 1 Diagnostics `DebugLog` toggle.
-- Gated verbose logging through the `EndlessResourcesLog` helper.
-- Works on DSP 0.9.27+ and 0.10.33+ (stable vein/station field
-  names across both lines).
-- 8 documented in-game test scenarios.
-
-### Notes
-- ILS / PLS coverage is the primary feature: both the vein-collector
-  path and the source-station dispatch path stay non-depleting.
-- No in-game UI in v1; all configuration is via the BepInEx .cfg
-  file. UI planned for v1.1 via CommonAPI.
+- Per-source config toggles + Diagnostics `DebugLog`.
+- Config-only (no in-game settings UI).

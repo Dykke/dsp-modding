@@ -22,23 +22,20 @@ namespace EndlessResources
     /// after the function returns), so the patch continues to
     /// work even if the body changes.
     ///
-    /// Snapshot captures per storage slot: count, inc, localOrder,
-    /// remoteOrder. The other StationStore fields (itemId, max,
-    /// keepMode, etc.) are configuration that does not change
-    /// during dispatch.
+    /// Snapshot captures per storage slot: count and inc only.
+    /// localOrder and remoteOrder are in-transit accounting on this
+    /// station and on paired remote receivers; restoring them desyncs
+    /// the UI (negative In Transit, count above max on import routes).
+    /// The other StationStore fields (itemId, max, keepMode, etc.) are
+    /// configuration that does not change during dispatch.
     /// </summary>
     [HarmonyPatch(typeof(StationComponent), nameof(StationComponent.DetermineDispatch))]
     internal static class StationDispatchPatch
     {
         internal sealed class Snapshot
         {
-            // A VALUE COPY of the pre-dispatch storage. StationStore is a
-            // struct, so this array holds independent copies of each slot.
-            // (Capturing __instance.storage by reference would alias the
-            // live array - DetermineDispatch mutates it in place, so the
-            // "snapshot" would change with it and the restore would be a
-            // no-op. This was a real bug: it must be a copy, not a ref.)
-            public StationStore[] storage;
+            public int[] count;
+            public int[] inc;
         }
 
         private static bool firstFireLogged = true;
@@ -62,12 +59,16 @@ namespace EndlessResources
                 if (!Plugin.Config.EnableILSSourceFlag.Value) return;
                 if (__instance == null || __instance.storage == null) return;
 
-                // Deep-copy the struct array so the snapshot is independent
-                // of the live storage the function is about to mutate.
                 var src = __instance.storage;
-                var snap = new StationStore[src.Length];
-                Array.Copy(src, snap, src.Length);
-                __state = new Snapshot { storage = snap };
+                int n = src.Length;
+                var countSnap = new int[n];
+                var incSnap = new int[n];
+                for (int i = 0; i < n; i++)
+                {
+                    countSnap[i] = src[i].count;
+                    incSnap[i] = src[i].inc;
+                }
+                __state = new Snapshot { count = countSnap, inc = incSnap };
             }
             catch (Exception ex)
             {
@@ -91,35 +92,30 @@ namespace EndlessResources
         {
             try
             {
-                if (__state == null || __state.storage == null) return;
+                if (__state == null || __state.count == null || __state.inc == null) return;
                 if (!Plugin.Config.EnableILSSourceFlag.Value) return;
-                if (__instance == null) return;
+                if (__instance == null || __instance.storage == null) return;
 
-                var storage = __state.storage;
-                if (__instance.storage == null || __instance.storage.Length != storage.Length) return;
+                var countSnap = __state.count;
+                var incSnap = __state.inc;
+                if (__instance.storage.Length != countSnap.Length ||
+                    __instance.storage.Length != incSnap.Length) return;
 
                 bool anyChanged = false;
-                for (int i = 0; i < storage.Length; i++)
+                for (int i = 0; i < countSnap.Length; i++)
                 {
-                    // storage[i] is the pre-dispatch value copy; compare it
-                    // against the live slot and restore any field the
-                    // dispatch changed.
-                    if (__instance.storage[i].count != storage[i].count ||
-                        __instance.storage[i].inc != storage[i].inc ||
-                        __instance.storage[i].localOrder != storage[i].localOrder ||
-                        __instance.storage[i].remoteOrder != storage[i].remoteOrder)
+                    if (__instance.storage[i].count != countSnap[i] ||
+                        __instance.storage[i].inc != incSnap[i])
                     {
-                        __instance.storage[i].count = storage[i].count;
-                        __instance.storage[i].inc = storage[i].inc;
-                        __instance.storage[i].localOrder = storage[i].localOrder;
-                        __instance.storage[i].remoteOrder = storage[i].remoteOrder;
+                        __instance.storage[i].count = countSnap[i];
+                        __instance.storage[i].inc = incSnap[i];
                         anyChanged = true;
                     }
                 }
 
                 if (anyChanged && firstFireLogged && EndlessResourcesLog.IsDebugEnabled())
                 {
-                    EndlessResourcesLog.Info("[patch] Patch D (Station dispatch) fired: first storage restoration. slots=" + storage.Length);
+                    EndlessResourcesLog.Info("[patch] Patch D (Station dispatch) fired: first count/inc restoration. slots=" + countSnap.Length);
                     firstFireLogged = false;
                 }
             }

@@ -22,6 +22,7 @@ namespace EndlessResources
         public readonly ConfigEntry<bool> EnableILSVeinCollectionFlag;
         public readonly ConfigEntry<bool> EnableILSSourceFlag;
         public readonly ConfigEntry<bool> EnablePlanetMinerFastCompatFlag;
+        public readonly ConfigEntry<bool> HealNegativeStationOrders;
 
         // -- Diagnostics ---------------------------------------------------
         public readonly ConfigEntry<bool> DebugLog;
@@ -81,6 +82,16 @@ namespace EndlessResources
                 "If PlanetMinerFast is not installed, this flag is a no-op. " +
                 "Set to false to disable the compat layer (the station will then deplete the vein " +
                 "via PlanetMinerFast as normal).");
+
+            HealNegativeStationOrders = config.Bind(
+                "General",
+                "HealNegativeStationOrders",
+                true,
+                "On each game load / new game, clear negative localOrder / remoteOrder " +
+                "(In Transit) only on Demand-side slots (Local Demand / Remote Receiver). " +
+                "Negative orders on Supply slots are normal outbound bookings and are left alone. " +
+                "Fixes slots left broken by older EndlessResources builds. Does not change " +
+                "item counts or limits. Safe to leave on; set false to skip the scan.");
 
             // Rule 2: always present, off by default, gated + detailed.
             DebugLog = config.Bind(

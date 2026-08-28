@@ -79,6 +79,7 @@ namespace EndlessResources
     {
         private static bool _applied = false;
         private static bool _loggedNotDetected = false;
+        private static bool _firstRestoreLogged = true;
         private static Harmony _storedHarmony = null;
 
         // Per-factory snapshots, keyed by factory.index. Reset to empty
@@ -262,9 +263,10 @@ namespace EndlessResources
                     }
                 }
 
-                if ((nVeinRestored > 0 || nGroupRestored > 0) && EndlessResourcesLog.IsDebugEnabled())
+                if ((nVeinRestored > 0 || nGroupRestored > 0) && _firstRestoreLogged && EndlessResourcesLog.IsDebugEnabled())
                 {
                     EndlessResourcesLog.Info("[compat] PlanetMinerFast restore: " + nVeinRestored + " veins, " + nGroupRestored + " groups.");
+                    _firstRestoreLogged = false;
                 }
 
                 _veinSnapshots.Clear();

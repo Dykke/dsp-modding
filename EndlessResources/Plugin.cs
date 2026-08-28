@@ -27,7 +27,7 @@ namespace EndlessResources
         // ----- mod identity -------------------------------------------------
         public const string GUID = "com.zicarius.EndlessResources";
         public const string NAME = "EndlessResources";
-        public const string VERSION = "1.0.0";
+        public const string VERSION = "1.1.2";
 
         // ----- shared state ------------------------------------------------
         // 'new' because BaseUnityPlugin.Config is the inherited BepInEx
@@ -51,6 +51,7 @@ namespace EndlessResources
                 + ", ils_vein=" + Config.EnableILSVeinCollectionFlag.Value
                 + ", ils_source=" + Config.EnableILSSourceFlag.Value
                 + ", planetminerfast=" + Config.EnablePlanetMinerFastCompatFlag.Value
+                + ", heal_orders=" + Config.HealNegativeStationOrders.Value
                 + ", debug=" + Config.DebugLog.Value);
 
             // 3. Apply Harmony patches. PatchAll auto-discovers every
@@ -69,7 +70,7 @@ namespace EndlessResources
                     if (t.GetCustomAttributes(typeof(HarmonyPatch), true).Length > 0)
                         n++;
                 }
-                EndlessResourcesLog.Info("[patch] Applied " + n + " Harmony patches: MinerPatch, IcarusPatch, StationVeinCollectionPatch, StationDispatchPatch.");
+                EndlessResourcesLog.Info("[patch] Applied " + n + " Harmony patches: MinerPatch, IcarusPatch, StationVeinCollectionPatch, StationDispatchPatch, StationOrderHealPatch.");
 
                 // 3a. Compat layer for PlanetMinerFast. Detected via
                 //     reflection; no-op if not installed. BepInEx loads

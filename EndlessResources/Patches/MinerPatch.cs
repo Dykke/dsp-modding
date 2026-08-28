@@ -45,12 +45,7 @@ namespace EndlessResources
             public long[] groupAmounts;    // factory.veinGroups[groupIndices[i]].amount at prefix time
         }
 
-        // Patch A is the most-fired patch in the mod (per-tick per-miner).
-        // Log every fire when DebugLog is on so we can confirm coverage
-        // for both regular drills AND station-internal miners (which is
-        // the scenario that the in-game test surfaced as "station still
-        // reduces the vein" after the signature fix). Cheap: a single
-        // LogInfo per call, gated by the existing Debug flag.
+        private static bool firstFireLogged = true;
 
         [HarmonyPriority(Priority.VeryHigh)] // bumped from High; must run AFTER PlanetwideMining + DSP itself
         static void Prefix(
@@ -152,18 +147,8 @@ namespace EndlessResources
                     nRestored++;
                 }
 
-                // Log every fire so we can see what types and how many
-                // veins this call covered. The previous one-shot gate
-                // hid the per-tick picture needed to diagnose "station
-                // still reduces" - the first fire logged (drill) and
-                // all subsequent fires (including station's miner) were
-                // invisible. Gated by DebugLog so production is quiet.
-                if (nRestored > 0 && EndlessResourcesLog.IsDebugEnabled())
+                if (nRestored > 0 && firstFireLogged && EndlessResourcesLog.IsDebugEnabled())
                 {
-                    // Surface the first non-zero vein ID so we can see
-                    // whether the station cycles through different veins
-                    // (firstVid changes each call) or always mines the
-                    // same one (firstVid stable).
                     int firstVid = 0;
                     int firstAmt = 0;
                     for (int i = 0; i < __state.veinIds.Length; i++)
@@ -180,6 +165,7 @@ namespace EndlessResources
                         + ", restored=" + nRestored
                         + ", firstVid=" + firstVid
                         + ", firstAmt=" + firstAmt);
+                    firstFireLogged = false;
                 }
             }
             catch (Exception ex)

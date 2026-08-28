@@ -3,7 +3,7 @@
 > Planet veins, oil, and ILS / PLS station stock never run dry - the
 > sources you build on never need re-balancing or replacing.
 
-**Version:** 1.0.0
+**Version:** 1.1.2
 **Game:** Dyson Sphere Program 0.9.27+ and 0.10.33+
 **Loader:** BepInEx 5.4.17+
 
@@ -32,8 +32,13 @@ the same amount per tick, but the source never depletes.
   resource node (right-click).
 - **ILS / PLS vein collection** - vein amount restored after an
   advanced mining station pulls from a planet vein.
-- **ILS / PLS source storage** - source station's storage buffer
-  restored after a dispatch.
+- **ILS / PLS source storage** - source station's storage `count` /
+  `inc` restored after a dispatch (in-transit order fields are left
+  alone so Remote Receiver accounting stays honest).
+- **Heal negative Demand In Transit** - on load, clears broken
+  negative order counters on Demand / Remote Receiver slots only
+  (`HealNegativeStationOrders`, default on). Does not change item
+  counts. Safe to leave enabled.
 - **PlanetMinerFast support** - a dedicated compatibility layer keeps
   veins full even when PlanetMinerFast (by valoneu) is installed,
   which otherwise depletes them from its own slow-tick handler outside
@@ -94,8 +99,9 @@ settings window.
 | `General > EnableOilPatchFlag` | `true` | Restore vein amount after oil extractor. |
 | `General > EnableIcarusPatchFlag` | `true` | Restore vein amount after Icarus hand-mining. |
 | `General > EnableILSVeinCollectionFlag` | `true` | Restore vein amount after ILS / PLS vein collection. |
-| `General > EnableILSSourceFlag` | `true` | Restore source ILS / PLS storage after dispatch. |
+| `General > EnableILSSourceFlag` | `true` | Restore source ILS / PLS storage count/inc after dispatch (not order fields). |
 | `General > EnablePlanetMinerFastCompatFlag` | `true` | Also restore veins that PlanetMinerFast depletes from its own slow-tick handler. No-op if PlanetMinerFast isn't installed. |
+| `General > HealNegativeStationOrders` | `true` | On load, clear negative In Transit on Demand slots only (safe to leave on). Does not change counts/limits. |
 | `Diagnostics > DebugLog` | `false` | Verbose logging, off by default. |
 
 (Full reference: see the .cfg file BepInEx writes on first run.)
@@ -113,8 +119,7 @@ settings window.
   installed. Confirmed working in-game.
 - **StacksizeMultiplier:** compatible (orthogonal).
 - **MaxLVLIncrease:** compatible (orthogonal).
-- **CommonAPI:** not used in v1. Will be required for v1.1's
-  in-game window.
+- **CommonAPI:** not used. Settings stay in the BepInEx `.cfg` file.
 - **Multiplayer:** untested in Nebula multiplayer. Vein / storage
   state is per-planet and the patches are per-tick - should work but
   is not confirmed.

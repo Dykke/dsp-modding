@@ -19,5 +19,5 @@ using System.Runtime.InteropServices;
 // proper GUID via `New-Guid` in PowerShell.
 [assembly: Guid("00000000-0000-0000-0000-000000000000")]
 
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyFileVersion("1.1.2.0")]
