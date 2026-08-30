@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.3] - 2026-08-28
+
+### Fixed
+- Advanced Mining Machine / PLS local vein collector "Product overflow".
+  Patch C (`UpdateVeinCollection` productCount restore) now applies to ILS
+  stellar vein collectors only. On local stations, restoring productCount
+  pinned the miner's 50-item internal buffer full, stopping mining even
+  when station storage was empty. No dismantle needed after update; stuck
+  miners recover on the next ticks once the new DLL is loaded.
+
 ## [1.1.2] - 2026-08-27
 
 ### Fixed

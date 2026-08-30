@@ -6,10 +6,14 @@ namespace EndlessResources
     /// <summary>
     /// Patch C - <c>StationComponent.UpdateVeinCollection</c>.
     ///
-    /// The ILS / PLS vein collector pulls items from its
+    /// The ILS vein collector (stellar station only) pulls items from its
     /// internal <c>MinerComponent</c>'s <c>productCount</c> and
-    /// into the station's <c>storage[0].count</c>. The vein
-    /// amount itself is decremented by <c>MinerComponent.InternalUpdate</c>
+    /// into the station's <c>storage[0].count</c>. Advanced Mining
+    /// Machines and PLS vein collectors are local stations and are
+    /// intentionally not patched (restoring productCount there causes
+    /// permanent Product overflow).
+    ///
+    /// The vein amount itself is decremented by <c>MinerComponent.InternalUpdate</c>
     /// (Patch A), not by this function. So this patch is
     /// a SPEED BOOST, not a redundancy:
     ///
@@ -45,7 +49,12 @@ namespace EndlessResources
             try
             {
                 if (!Plugin.Config.EnableILSVeinCollectionFlag.Value) return;
-                if (__instance == null) return;
+                // Advanced Mining Machine and PLS vein collectors are local
+                // (isStellar=false). Restoring productCount after
+                // UpdateVeinCollection pins the miner's 50-slot buffer full,
+                // so InternalUpdate never mines again and workstate stays
+                // EWorkState.Full ("Product overflow") even when storage is 0.
+                if (__instance == null || !__instance.isStellar) return;
                 if (factory == null || factory.factorySystem == null) return;
                 var minerPool = factory.factorySystem.minerPool;
                 if (minerPool == null) return;
@@ -81,6 +90,7 @@ namespace EndlessResources
             {
                 if (__state == null) return;
                 if (!Plugin.Config.EnableILSVeinCollectionFlag.Value) return;
+                if (__instance == null || !__instance.isStellar) return;
                 if (factory == null || factory.factorySystem == null) return;
                 var minerPool = factory.factorySystem.minerPool;
                 if (minerPool == null) return;

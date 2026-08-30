@@ -3,7 +3,7 @@
 > Planet veins, oil, and ILS / PLS station stock never run dry - the
 > sources you build on never need re-balancing or replacing.
 
-**Version:** 1.1.2
+**Version:** 1.1.3
 **Game:** Dyson Sphere Program 0.9.27+ and 0.10.33+
 **Loader:** BepInEx 5.4.17+
 
@@ -30,8 +30,9 @@ the same amount per tick, but the source never depletes.
 - **Crude oil** - all oil vein amounts restored after oil extractor.
 - **Icarus hand-mining** - vein amount restored after Icarus mines a
   resource node (right-click).
-- **ILS / PLS vein collection** - vein amount restored after an
-  advanced mining station pulls from a planet vein.
+- **ILS vein collection** - vein amount restored after an ILS stellar vein
+  collector pulls from a planet vein. Patch C productCount speed boost
+  applies to ILS only (not Advanced Mining Machine / PLS local collectors).
 - **ILS / PLS source storage** - source station's storage `count` /
   `inc` restored after a dispatch (in-transit order fields are left
   alone so Remote Receiver accounting stays honest).
@@ -98,7 +99,7 @@ settings window.
 | `General > EnableMinerPatchFlag` | `true` | Restore vein amount after miner extract (ores). |
 | `General > EnableOilPatchFlag` | `true` | Restore vein amount after oil extractor. |
 | `General > EnableIcarusPatchFlag` | `true` | Restore vein amount after Icarus hand-mining. |
-| `General > EnableILSVeinCollectionFlag` | `true` | Restore vein amount after ILS / PLS vein collection. |
+| `General > EnableILSVeinCollectionFlag` | `true` | ILS stellar vein collector speed boost (productCount restore). Advanced Mining Machine / PLS local collectors are excluded. |
 | `General > EnableILSSourceFlag` | `true` | Restore source ILS / PLS storage count/inc after dispatch (not order fields). |
 | `General > EnablePlanetMinerFastCompatFlag` | `true` | Also restore veins that PlanetMinerFast depletes from its own slow-tick handler. No-op if PlanetMinerFast isn't installed. |
 | `General > HealNegativeStationOrders` | `true` | On load, clear negative In Transit on Demand slots only (safe to leave on). Does not change counts/limits. |

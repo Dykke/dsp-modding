@@ -55,8 +55,9 @@ namespace EndlessResources
                 "General",
                 "EnableILSVeinCollectionFlag",
                 true,
-                "Keep the ILS / PLS collector miner's productCount full. " +
-                "When true, the ILS / PLS vein collector can pull from the miner every tick " +
+                "Keep the ILS vein collector miner's productCount full (stellar stations only; " +
+                "Advanced Mining Machine / PLS local collectors are excluded). " +
+                "When true, an ILS vein collector can pull from the miner every tick " +
                 "without waiting for the next InternalUpdate cycle. " +
                 "Note: the vein amount itself is covered by EnableMinerPatchFlag " +
                 "(the ILS / PLS uses a regular MinerComponent under the hood).");

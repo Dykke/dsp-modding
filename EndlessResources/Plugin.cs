@@ -27,7 +27,7 @@ namespace EndlessResources
         // ----- mod identity -------------------------------------------------
         public const string GUID = "com.zicarius.EndlessResources";
         public const string NAME = "EndlessResources";
-        public const string VERSION = "1.1.2";
+        public const string VERSION = "1.1.3";
 
         // ----- shared state ------------------------------------------------
         // 'new' because BaseUnityPlugin.Config is the inherited BepInEx

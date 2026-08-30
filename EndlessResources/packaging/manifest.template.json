@@ -1,6 +1,6 @@
 {
     "name": "EndlessResources",
-    "version_number": "1.1.2",
+    "version_number": "1.1.3",
     "website_url": "https://github.com/Dykke/dsp-modding",
     "description": "Planet veins, oil, and ILS / PLS station stock never run dry. Covers miners, oil extractors, Icarus hand-mining, and ILS / PLS vein collection, plus PlanetMinerFast support. Per-source toggles, gated debug log.",
     "dependencies": [
