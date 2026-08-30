@@ -28,7 +28,6 @@ namespace PlanetwideGeneratorSupply
             try
             {
                 if (!Plugin.Enabled.Value || __instance == null) return;
-                if (multithreaded) return;
 
                 int interval = Plugin.RefillIntervalTicks.Value;
                 if (interval < 1) interval = 1;
