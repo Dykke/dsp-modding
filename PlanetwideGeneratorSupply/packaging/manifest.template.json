@@ -1,0 +1,9 @@
+﻿{
+  "name": "PlanetwideGeneratorSupply",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/Dykke/dsp-modding",
+  "description": "Auto-refill fuel-burning power generators (thermal, mini fusion, artificial star) from the planet's logistics network (ILS/PLS). Consumes real station stock. Planetwide by default, configurable reach, highest-tier preference.",
+  "dependencies": [
+    "xiaoye97-BepInEx-5.4.17"
+  ]
+}
