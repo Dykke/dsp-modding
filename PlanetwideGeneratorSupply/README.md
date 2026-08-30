@@ -88,6 +88,9 @@ read at launch).
 | `General > RefillIntervalTicks` | `60` | Ticks between refill scans (~60 = 1s). Higher = cheaper. |
 | `Advanced > RequireStationSupplyFlag` | `false` | If `true`, only pull from station slots set to **Supply**. |
 | `Advanced > VerboseScan` | `false` | With `DebugLog` on, logs a periodic scan heartbeat (and nearest-station distance for sizing `SupplyRadius`). |
+| `Advanced > ThermalFuelPriority` | *(empty)* | Comma-separated item names (English, e.g. `Graphite, Coal, Wood`), tried in order for **Thermal Power Plants only**. Falls back to the highest available tier when empty or when none of these have stock. |
+| `Advanced > ExcludeProliferatorFuel` | `true` | If `true`, Thermal Power Plants never burn Proliferator Mk.I/II/III, whether via `ThermalFuelPriority` or the fallback search. |
+| `Advanced > SkipInserterFedGenerators` | `true` | If `true`, a generator that already has a sorter/inserter delivering fuel to it is left alone - only generators with no inserter connection at all get auto-refilled. |
 | `Diagnostics > DebugLog` | `false` | Verbose logging to the BepInEx console. Off by default. |
 
 (Full reference: the .cfg file BepInEx writes on first run.)
@@ -111,6 +114,9 @@ read at launch).
 - The fuel has to exist in a logistics station on the same planet.
 - If you set `SupplyRadius` to a small number, widen it or set it to `0`
   (planetwide).
+- By design, a generator already fed by a sorter/inserter is left alone
+  (see `SkipInserterFedGenerators`) - that's not a bug, it's meant as a
+  passive backup for generators with no dedicated fuel line.
 - Turn on `DebugLog` **and** `VerboseScan` to see the heartbeat, including
   `nearestStation=` (how far your closest supplying station actually is).
 - Config edits only take effect on relaunch - change the .cfg with the

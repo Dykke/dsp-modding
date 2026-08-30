@@ -27,6 +27,9 @@ namespace PlanetwideGeneratorSupply
         internal static ConfigEntry<int> RefillIntervalTicks;
         internal static ConfigEntry<bool> RequireStationSupplyFlag;
         internal static ConfigEntry<bool> VerboseScan;
+        internal static ConfigEntry<string> ThermalFuelPriority;
+        internal static ConfigEntry<bool> ExcludeProliferatorFuel;
+        internal static ConfigEntry<bool> SkipInserterFedGenerators;
         internal static ConfigEntry<bool> DebugLog;
 
         private Harmony harmony;
@@ -68,6 +71,15 @@ namespace PlanetwideGeneratorSupply
             VerboseScan = Config.Bind(
                 "Advanced", "VerboseScan", false,
                 "Debug aid (needs DebugLog on): periodic scan heartbeat even when nothing moved.");
+            ThermalFuelPriority = Config.Bind(
+                "Advanced", "ThermalFuelPriority", "",
+                "Comma-separated item names (English, e.g. \"Graphite, Coal, Wood\"), tried in order for Thermal Power Plants only. Falls back to the highest available tier when empty or when none of these have stock.");
+            ExcludeProliferatorFuel = Config.Bind(
+                "Advanced", "ExcludeProliferatorFuel", true,
+                "If true, never burn Proliferator Mk.I/II/III as Thermal Power Plant fuel, whether via ThermalFuelPriority or the fallback search.");
+            SkipInserterFedGenerators = Config.Bind(
+                "Advanced", "SkipInserterFedGenerators", true,
+                "If true, never auto-refill a generator that already has a sorter/inserter delivering fuel to it - only top up generators with no inserter connection at all.");
 
             PlanetwideGeneratorSupplyLog.Init(Logger, DebugLog);
             PlanetwideGeneratorSupplyLog.Info("[config] Enabled=" + Enabled.Value
@@ -79,7 +91,10 @@ namespace PlanetwideGeneratorSupply
                 + " PreferHighestFuelTier=" + PreferHighestFuelTier.Value
                 + " NearestStationFirst=" + NearestStationFirst.Value
                 + " RequireStationSupplyFlag=" + RequireStationSupplyFlag.Value
-                + " VerboseScan=" + VerboseScan.Value);
+                + " VerboseScan=" + VerboseScan.Value
+                + " ThermalFuelPriority=" + ThermalFuelPriority.Value
+                + " ExcludeProliferatorFuel=" + ExcludeProliferatorFuel.Value
+                + " SkipInserterFedGenerators=" + SkipInserterFedGenerators.Value);
 
             harmony = new Harmony(PluginGuid);
             try

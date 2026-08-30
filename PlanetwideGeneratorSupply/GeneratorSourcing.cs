@@ -12,7 +12,11 @@ namespace PlanetwideGeneratorSupply
     {
         private struct StationDist { public int index; public float distSqr; }
 
-        private static readonly List<StationDist> _scratch = new List<StationDist>(64);
+        // Per-thread: PowerSystem.GameTick's parallel dispatch runs different
+        // planets on different worker threads concurrently, so a shared
+        // instance here would corrupt across threads.
+        [ThreadStatic]
+        private static List<StationDist> _scratch;
         private static readonly Comparison<StationDist> _byDist = (a, b) => a.distSqr.CompareTo(b.distSqr);
 
         internal static int TryPullFromPlanet(PlanetFactory factory, int itemId, int want, Vector3 pos, float radius, out int incMoved)
@@ -32,6 +36,7 @@ namespace PlanetwideGeneratorSupply
 
             if (nearestFirst)
             {
+                if (_scratch == null) _scratch = new List<StationDist>(64);
                 _scratch.Clear();
                 for (int s = 1; s < cursor; s++)
                 {
@@ -76,8 +81,9 @@ namespace PlanetwideGeneratorSupply
         /// <summary>
         /// Pick a fuel item id accepted by <paramref name="fuelMask"/> that
         /// has stock on the planet. Higher item id is treated as higher tier.
+        /// Item ids in <paramref name="exclude"/> (if any) are never picked.
         /// </summary>
-        internal static int FindAvailableFuel(PlanetFactory factory, short fuelMask, Vector3 pos, float radius)
+        internal static int FindAvailableFuel(PlanetFactory factory, short fuelMask, Vector3 pos, float radius, HashSet<int> exclude = null)
         {
             if (fuelMask <= 0 || ItemProto.fuelNeeds == null || fuelMask >= ItemProto.fuelNeeds.Length) return 0;
             int[] needs = ItemProto.fuelNeeds[fuelMask];
@@ -88,7 +94,7 @@ namespace PlanetwideGeneratorSupply
                 for (int n = needs.Length - 1; n >= 0; n--)
                 {
                     int candidate = needs[n];
-                    if (candidate > 0 && HasStock(factory, candidate, pos, radius)) return candidate;
+                    if (candidate > 0 && (exclude == null || !exclude.Contains(candidate)) && HasStock(factory, candidate, pos, radius)) return candidate;
                 }
             }
             else
@@ -96,8 +102,61 @@ namespace PlanetwideGeneratorSupply
                 for (int n = 0; n < needs.Length; n++)
                 {
                     int candidate = needs[n];
-                    if (candidate > 0 && HasStock(factory, candidate, pos, radius)) return candidate;
+                    if (candidate > 0 && (exclude == null || !exclude.Contains(candidate)) && HasStock(factory, candidate, pos, radius)) return candidate;
                 }
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// Walk a user-ordered item id list and return the first with stock
+        /// on the planet, or 0 if none of them do.
+        /// </summary>
+        internal static int FindPriorityFuel(PlanetFactory factory, int[] priorityItemIds, Vector3 pos, float radius)
+        {
+            if (priorityItemIds == null) return 0;
+            for (int i = 0; i < priorityItemIds.Length; i++)
+            {
+                int candidate = priorityItemIds[i];
+                if (candidate > 0 && HasStock(factory, candidate, pos, radius)) return candidate;
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// Resolve a comma-separated list of item names (matched against
+        /// DSP's stable internal Proto.Name, not the localized display
+        /// name) into item ids. Unmatched names are logged and skipped.
+        /// LDB.items must already be loaded, so only call this once game
+        /// data is up (not from Plugin.Awake).
+        /// </summary>
+        internal static int[] ResolveItemNamesByCsv(string csv)
+        {
+            if (string.IsNullOrWhiteSpace(csv)) return Array.Empty<int>();
+
+            string[] parts = csv.Split(',');
+            List<int> ids = new List<int>(parts.Length);
+            for (int p = 0; p < parts.Length; p++)
+            {
+                string name = parts[p].Trim();
+                if (name.Length == 0) continue;
+
+                int id = FindItemIdByName(name);
+                if (id > 0) ids.Add(id);
+                else PlanetwideGeneratorSupplyLog.Warn("[fuel] no item found matching name: " + name);
+            }
+            return ids.ToArray();
+        }
+
+        private static int FindItemIdByName(string name)
+        {
+            ItemProto[] items = LDB.items.dataArray;
+            if (items == null) return 0;
+            for (int i = 0; i < items.Length; i++)
+            {
+                ItemProto proto = items[i];
+                if (proto != null && string.Equals(proto.Name, name, StringComparison.OrdinalIgnoreCase))
+                    return proto.ID;
             }
             return 0;
         }

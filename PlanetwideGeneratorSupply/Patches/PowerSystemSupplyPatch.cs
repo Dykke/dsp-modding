@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
@@ -17,9 +18,25 @@ namespace PlanetwideGeneratorSupply
         private const long LogThrottleTicks = 300L;
         private static long _lastLogTick = long.MinValue;
 
+        // Resolved once from config on first use (LDB.items isn't populated
+        // yet at Plugin.Awake). Immutable afterward - the result is the same
+        // regardless of which worker thread resolves it first, so a benign
+        // race here (at worst one extra re-resolve) is fine, unlike the
+        // per-tick scratch state below.
+        private static bool _fuelNamesResolved;
+        private static int[] _thermalPriorityIds = Array.Empty<int>();
+        private static HashSet<int> _proliferatorIds = new HashSet<int>();
+        private const string ProliferatorItemNames = "Proliferator Mk.I,Proliferator Mk.II,Proliferator Mk.III";
+
+        // Per-thread: PowerSystem.GameTick's parallel dispatch runs different
+        // planets on different worker threads concurrently, so a shared
+        // instance here would corrupt across threads.
+        [ThreadStatic]
+        private static bool[] _servicedByInserter;
+
         private struct GenScan
         {
-            public int total, belowCap, refilled, movedItems, noStock;
+            public int total, belowCap, refilled, movedItems, noStock, skippedInserter;
             public float nearestSupply;
         }
 
@@ -28,6 +45,8 @@ namespace PlanetwideGeneratorSupply
             try
             {
                 if (!Plugin.Enabled.Value || __instance == null) return;
+
+                if (!_fuelNamesResolved) ResolveConfiguredFuel();
 
                 int interval = Plugin.RefillIntervalTicks.Value;
                 if (interval < 1) interval = 1;
@@ -41,14 +60,15 @@ namespace PlanetwideGeneratorSupply
                 if (!isActive || !PlanetwideGeneratorSupplyLog.IsDebugEnabled()) return;
 
                 bool verbose = Plugin.VerboseScan.Value;
-                bool somethingHappened = scan.movedItems > 0 || scan.noStock > 0;
+                bool somethingHappened = scan.movedItems > 0 || scan.noStock > 0 || scan.skippedInserter > 0;
                 if ((verbose || somethingHappened) && time - _lastLogTick >= LogThrottleTicks)
                 {
                     _lastLogTick = time;
                     string msg = "[supply] planet=" + factory.planetId + " gens{"
                         + (verbose ? "total=" + scan.total + " belowCap=" + scan.belowCap + " " : "")
                         + "refilled=" + scan.refilled + " items=" + scan.movedItems
-                        + (scan.noStock > 0 ? " noStock=" + scan.noStock : "") + "}";
+                        + (scan.noStock > 0 ? " noStock=" + scan.noStock : "")
+                        + (scan.skippedInserter > 0 ? " skippedInserter=" + scan.skippedInserter : "") + "}";
                     if (verbose)
                     {
                         float radius = Plugin.SupplyRadius.Value;
@@ -65,12 +85,30 @@ namespace PlanetwideGeneratorSupply
             }
         }
 
+        private static void ResolveConfiguredFuel()
+        {
+            _thermalPriorityIds = GeneratorSourcing.ResolveItemNamesByCsv(Plugin.ThermalFuelPriority.Value);
+            _proliferatorIds = new HashSet<int>(GeneratorSourcing.ResolveItemNamesByCsv(ProliferatorItemNames));
+            _fuelNamesResolved = true;
+
+            if (_thermalPriorityIds.Length > 0)
+            {
+                string list = "";
+                for (int i = 0; i < _thermalPriorityIds.Length; i++)
+                    list += (i > 0 ? ", " : "") + _thermalPriorityIds[i];
+                PlanetwideGeneratorSupplyLog.Info("[fuel] resolved ThermalFuelPriority -> " + list);
+            }
+        }
+
         private static GenScan RefillGenerators(PowerSystem power, PlanetFactory factory, float radius)
         {
             GenScan r = default(GenScan);
 
             PowerGeneratorComponent[] pool = power.genPool;
             if (pool == null) return r;
+
+            bool skipInserterFed = Plugin.SkipInserterFedGenerators.Value;
+            if (skipInserterFed) BuildInserterIndex(factory);
 
             int cursor = power.genCursor;
             EntityData[] entityPool = factory.entityPool;
@@ -87,10 +125,17 @@ namespace PlanetwideGeneratorSupply
 
                 r.total++;
                 if (pool[i].fuelCount >= FuelTarget) continue;
+
+                int eid = pool[i].entityId;
+                if (skipInserterFed && _servicedByInserter != null && eid > 0 && eid < _servicedByInserter.Length && _servicedByInserter[eid])
+                {
+                    r.skippedInserter++;
+                    continue;
+                }
+
                 r.belowCap++;
 
                 Vector3 pos = Vector3.zero;
-                int eid = pool[i].entityId;
                 if (entityPool != null && eid > 0 && eid < entityPool.Length) pos = entityPool[eid].pos;
 
                 if (sampleDist && !sampled)
@@ -103,7 +148,15 @@ namespace PlanetwideGeneratorSupply
                 int itemId = pool[i].fuelId;
                 if (itemId == 0)
                 {
-                    itemId = GeneratorSourcing.FindAvailableFuel(factory, pool[i].fuelMask, pos, radius);
+                    if (pool[i].fuelMask == 1 && _thermalPriorityIds.Length > 0)
+                        itemId = GeneratorSourcing.FindPriorityFuel(factory, _thermalPriorityIds, pos, radius);
+
+                    if (itemId == 0)
+                    {
+                        HashSet<int> exclude = (pool[i].fuelMask == 1 && Plugin.ExcludeProliferatorFuel.Value) ? _proliferatorIds : null;
+                        itemId = GeneratorSourcing.FindAvailableFuel(factory, pool[i].fuelMask, pos, radius, exclude);
+                    }
+
                     if (itemId == 0) { r.noStock++; continue; }
                 }
 
@@ -125,6 +178,33 @@ namespace PlanetwideGeneratorSupply
             }
 
             return r;
+        }
+
+        /// <summary>
+        /// Builds a per-thread reverse index of "which entity ids currently
+        /// have at least one inserter targeting them" so the generator loop
+        /// can skip belt-fed generators in O(1) instead of scanning inserters
+        /// per generator.
+        /// </summary>
+        private static void BuildInserterIndex(PlanetFactory factory)
+        {
+            int entityCount = factory.entityPool != null ? factory.entityPool.Length : 0;
+            if (_servicedByInserter == null || _servicedByInserter.Length < entityCount)
+                _servicedByInserter = new bool[entityCount];
+            else
+                Array.Clear(_servicedByInserter, 0, _servicedByInserter.Length);
+
+            FactorySystem fs = factory.factorySystem;
+            if (fs == null || fs.inserterPool == null) return;
+
+            InserterComponent[] inserters = fs.inserterPool;
+            int cursor = fs.inserterCursor;
+            for (int k = 1; k < cursor; k++)
+            {
+                if (inserters[k].id != k) continue;
+                int target = inserters[k].insertTarget;
+                if (target > 0 && target < _servicedByInserter.Length) _servicedByInserter[target] = true;
+            }
         }
 
         private static bool IsFuelBurner(PowerGeneratorComponent gen)
