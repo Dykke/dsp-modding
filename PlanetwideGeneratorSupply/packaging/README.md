@@ -1,4 +1,4 @@
-﻿# PlanetwideGeneratorSupply
+# PlanetwideGeneratorSupply
 
 > Your power plants never run dry - the whole planet feeds them for you.
 
