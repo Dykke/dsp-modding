@@ -22,7 +22,7 @@ published release ZIPs (Thunderstore) are the consumer-facing artifact.
 | [PlanetwideAmmoSupply](PlanetwideAmmoSupply/) | Auto-restocks turrets and battle bases with ammo and fighters pulled from the planet's logistics network (ILS/PLS), consuming real station stock. Planetwide by default, configurable reach. | v1.0.0 |
 | [PlanetwideGeneratorSupply](PlanetwideGeneratorSupply/) | Auto-refills fuel-burning power generators (thermal, mini fusion, artificial star) from the planet's logistics network (ILS/PLS), consuming real station stock. Planetwide by default, configurable reach. | v1.0.0 |
 | [PowerGridIsolator](PowerGridIsolator/) | Tag power poles into numbered isolation groups so they never auto-merge into the main grid, even in wire range. Hotkey or quick-bar toggle, drag-select, works retroactively on existing grids. | v1.0.0 |
-| [StackingPlus](StackingPlus/) | Raises DSP's cargo stacking caps beyond vanilla 4x (sorter output/input, station piler, delivery package), tech-gated and raise-only, plus an optional belt-speed multiplier. Pairs with DSPCalculatorPlus for high-throughput blueprints. | v0.1.0 |
+| [StackingPlus](StackingPlus/) | Raises DSP's cargo stacking caps beyond vanilla 4x (sorter output/input, station piler, delivery package), tech-gated and raise-only, plus an optional belt-speed multiplier. Pairs with DSPCalculatorPlus for high-throughput blueprints. | v1.0.0 |
 
 Each mod folder contains its own `README.md` (full feature list,
 configuration reference, compatibility notes, troubleshooting) and
