@@ -124,11 +124,11 @@ namespace PlanetwideGeneratorSupply
         }
 
         /// <summary>
-        /// Resolve a comma-separated list of item names (matched against
-        /// DSP's stable internal Proto.Name, not the localized display
-        /// name) into item ids. Unmatched names are logged and skipped.
-        /// LDB.items must already be loaded, so only call this once game
-        /// data is up (not from Plugin.Awake).
+        /// Resolve a comma-separated list of item names (matched against the
+        /// translated display name shown in-game, i.e. Proto.name - not the
+        /// raw Proto.Name lookup key) into item ids. Unmatched names are
+        /// logged and skipped. LDB.items must already be loaded, so only
+        /// call this once game data is up (not from Plugin.Awake).
         /// </summary>
         internal static int[] ResolveItemNamesByCsv(string csv)
         {
@@ -155,7 +155,10 @@ namespace PlanetwideGeneratorSupply
             for (int i = 0; i < items.Length; i++)
             {
                 ItemProto proto = items[i];
-                if (proto != null && string.Equals(proto.Name, name, StringComparison.OrdinalIgnoreCase))
+                // Proto.Name (capital) is a pre-translation lookup key, not
+                // display text - match the translated Proto.name property
+                // instead, which is what the player actually sees in-game.
+                if (proto != null && string.Equals(proto.name, name, StringComparison.OrdinalIgnoreCase))
                     return proto.ID;
             }
             return 0;

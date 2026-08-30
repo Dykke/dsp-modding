@@ -73,7 +73,7 @@ namespace PlanetwideGeneratorSupply
                 "Debug aid (needs DebugLog on): periodic scan heartbeat even when nothing moved.");
             ThermalFuelPriority = Config.Bind(
                 "Advanced", "ThermalFuelPriority", "",
-                "Comma-separated item names (English, e.g. \"Graphite, Coal, Wood\"), tried in order for Thermal Power Plants only. Falls back to the highest available tier when empty or when none of these have stock.");
+                "Comma-separated item names exactly as shown in-game (e.g. \"Graphite, Coal, Wood\" - your game's current language), tried in order for Thermal Power Plants only. Falls back to the highest available tier when empty or when none of these have stock.");
             ExcludeProliferatorFuel = Config.Bind(
                 "Advanced", "ExcludeProliferatorFuel", true,
                 "If true, never burn Proliferator Mk.I/II/III as Thermal Power Plant fuel, whether via ThermalFuelPriority or the fallback search.");

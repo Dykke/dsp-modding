@@ -8,3 +8,4 @@
 - Added `ThermalFuelPriority`: an ordered list of preferred fuel items for Thermal Power Plants, falling back to the highest available tier.
 - Added `ExcludeProliferatorFuel` (default on): Thermal Power Plants no longer burn Proliferator Mk.I/II/III as fuel.
 - Added `SkipInserterFedGenerators` (default on): a generator already fed by a sorter/inserter is left alone, so the mod only backs up generators with no dedicated fuel line.
+- Fixed: `ThermalFuelPriority`/`ExcludeProliferatorFuel` name matching used the wrong item field (a raw translation key, not the display text), so it silently matched nothing. Now matches the name shown in-game.
