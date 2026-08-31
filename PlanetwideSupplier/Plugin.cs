@@ -64,6 +64,16 @@ namespace PlanetwideSupplier
         internal static ConfigEntry<bool> ProductionSkipInserterFedBuildings;
         internal static ConfigEntry<bool> ProductionVerboseScan;
 
+        internal static ConfigEntry<bool> LaunchEnabled;
+        internal static ConfigEntry<bool> LaunchSupplyEjectors;
+        internal static ConfigEntry<bool> LaunchSupplySilos;
+        internal static ConfigEntry<float> LaunchSupplyRadius;
+        internal static ConfigEntry<bool> LaunchNearestStationFirst;
+        internal static ConfigEntry<int> LaunchRefillIntervalTicks;
+        internal static ConfigEntry<bool> LaunchRequireStationSupplyFlag;
+        internal static ConfigEntry<bool> LaunchSkipInserterFedBuildings;
+        internal static ConfigEntry<bool> LaunchVerboseScan;
+
         internal static ConfigEntry<bool> DebugLog;
 
         private Harmony harmony;
@@ -168,6 +178,34 @@ namespace PlanetwideSupplier
                 "Production", "VerboseScan", false,
                 "Debug aid (needs DebugLog on): periodic scan heartbeat even when nothing moved.");
 
+            LaunchEnabled = Config.Bind(
+                "Launch", "Enabled", true,
+                "Master switch for EM-Rail Ejector / Vertical Launching Silo supply. If false this module is fully inert.");
+            LaunchSupplyEjectors = Config.Bind(
+                "Launch", "SupplyEjectors", true,
+                "Auto-refill EM-Rail Ejectors with whatever item they're already loaded to launch.");
+            LaunchSupplySilos = Config.Bind(
+                "Launch", "SupplySilos", true,
+                "Auto-refill Vertical Launching Silos with whatever item they're already loaded to launch.");
+            LaunchSupplyRadius = Config.Bind(
+                "Launch", "SupplyRadius", 0f,
+                "Max straight-line distance from an ejector/silo to an eligible station. 0 = planetwide.");
+            LaunchNearestStationFirst = Config.Bind(
+                "Launch", "NearestStationFirst", true,
+                "Pull from the closest eligible station first (true) instead of station build order (false).");
+            LaunchRefillIntervalTicks = Config.Bind(
+                "Launch", "RefillIntervalTicks", 60,
+                "Game ticks between refill scans. ~60 = 1s.");
+            LaunchRequireStationSupplyFlag = Config.Bind(
+                "Launch", "RequireStationSupplyFlag", false,
+                "If true, only pull from station slots set to Supply.");
+            LaunchSkipInserterFedBuildings = Config.Bind(
+                "Launch", "SkipInserterFedBuildings", true,
+                "If true, never auto-refill an ejector/silo that already has a sorter/inserter delivering to it - only top up ones with no inserter connection at all.");
+            LaunchVerboseScan = Config.Bind(
+                "Launch", "VerboseScan", false,
+                "Debug aid (needs DebugLog on): periodic scan heartbeat even when nothing moved.");
+
             PlanetwideSupplierLog.Init(Logger, DebugLog);
             PlanetwideSupplierLog.Info("[config] Generator.Enabled=" + GeneratorEnabled.Value
                 + " SupplyThermal=" + GeneratorSupplyThermal.Value
@@ -199,6 +237,15 @@ namespace PlanetwideSupplier
                 + " NearestStationFirst=" + ProductionNearestStationFirst.Value
                 + " SkipInserterFedBuildings=" + ProductionSkipInserterFedBuildings.Value
                 + " VerboseScan=" + ProductionVerboseScan.Value);
+            PlanetwideSupplierLog.Info("[config] Launch.Enabled=" + LaunchEnabled.Value
+                + " SupplyEjectors=" + LaunchSupplyEjectors.Value
+                + " SupplySilos=" + LaunchSupplySilos.Value
+                + " SupplyRadius=" + LaunchSupplyRadius.Value
+                + " RefillIntervalTicks=" + LaunchRefillIntervalTicks.Value
+                + " RequireStationSupplyFlag=" + LaunchRequireStationSupplyFlag.Value
+                + " NearestStationFirst=" + LaunchNearestStationFirst.Value
+                + " SkipInserterFedBuildings=" + LaunchSkipInserterFedBuildings.Value
+                + " VerboseScan=" + LaunchVerboseScan.Value);
 
             harmony = new Harmony(PluginGuid);
             try
@@ -225,6 +272,7 @@ namespace PlanetwideSupplier
         private void Update()
         {
             ProductionScan.Tick();
+            LaunchScan.Tick();
         }
 
         private void OnDestroy()
@@ -334,6 +382,12 @@ namespace PlanetwideSupplier
                 new[] { "AssemblerComponent", "served" },
                 new[] { "AssemblerComponent", "needs" },
                 new[] { "LabComponent", "matrixServed" },
+                new[] { "FactorySystem", "ejectorPool" },
+                new[] { "FactorySystem", "ejectorCursor" },
+                new[] { "FactorySystem", "siloPool" },
+                new[] { "FactorySystem", "siloCursor" },
+                new[] { "EjectorComponent", "bulletId" },
+                new[] { "SiloComponent", "bulletId" },
             };
             foreach (var t in fields)
             {
