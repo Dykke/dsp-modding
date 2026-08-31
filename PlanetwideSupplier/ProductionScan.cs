@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace PlanetwideSupplier
 {
@@ -29,6 +30,7 @@ namespace PlanetwideSupplier
         private const long LogThrottleTicks = 300L;
         private static long _lastScannedTick = -1L;
         private static long _lastLogTick = long.MinValue;
+        private static float _lastErrorLogRealtime = float.NegativeInfinity;
 
         private struct ScanTotals { public int total, belowCap, refilled, movedItems, noStock, skippedInserter; }
 
@@ -45,16 +47,22 @@ namespace PlanetwideSupplier
                 if (GameMain.data == null || GameMain.data.factories == null) return;
 
                 long tick = GameMain.gameTick;
-                if (tick == _lastScannedTick) return;
+                if (tick < _lastScannedTick)
+                {
+                    // GameMain.gameTick can go backward/reset relative to our
+                    // last-seen value across a save reload - reset the
+                    // throttle state rather than stalling forever.
+                    _lastScannedTick = long.MinValue;
+                    _lastLogTick = long.MinValue;
+                }
 
                 int interval = Plugin.ProductionRefillIntervalTicks.Value;
                 if (interval < 1) interval = 1;
-                if (tick % interval != 0) return;
+                if (tick - _lastScannedTick < interval) return;
 
                 _lastScannedTick = tick;
 
                 float radius = Plugin.ProductionSupplyRadius.Value;
-                PlanetFactory activeFactory = GameMain.data.localLoadedPlanetFactory;
                 ScanTotals totals = default(ScanTotals);
 
                 foreach (PlanetFactory factory in GameMain.data.factories)
@@ -80,7 +88,16 @@ namespace PlanetwideSupplier
             }
             catch (Exception ex)
             {
-                PlanetwideSupplierLog.Error("[patch] ProductionScan.Tick threw: " + ex);
+                // Tick() runs from Update() (potentially many times per
+                // second), unlike every other patch in this mod which is
+                // bounded by the simulation tick rate - throttle so a
+                // persistent upstream failure can't flood the log.
+                float now = Time.realtimeSinceStartup;
+                if (now - _lastErrorLogRealtime >= 5f)
+                {
+                    _lastErrorLogRealtime = now;
+                    PlanetwideSupplierLog.Error("[patch] ProductionScan.Tick threw: " + ex);
+                }
             }
         }
 
@@ -104,7 +121,7 @@ namespace PlanetwideSupplier
                     if (assemblers[j].recipeId == 0) continue;
                     ScanRequires(factory, entityPool, assemblers[j].entityId,
                         assemblers[j].recipeExecuteData, assemblers[j].served, assemblers[j].incServed,
-                        assemblers[j].needs, radius, skipInserterFed, ref totals);
+                        assemblers[j].needs, radius, skipInserterFed, assemblers[j].speedOverride, false, ref totals);
                 }
             }
 
@@ -119,7 +136,7 @@ namespace PlanetwideSupplier
                     if (labs[l].recipeId == 0) continue;
                     ScanRequires(factory, entityPool, labs[l].entityId,
                         labs[l].recipeExecuteData, labs[l].served, labs[l].incServed,
-                        labs[l].needs, radius, skipInserterFed, ref totals);
+                        labs[l].needs, radius, skipInserterFed, labs[l].speedOverride, true, ref totals);
                 }
             }
         }
@@ -134,7 +151,7 @@ namespace PlanetwideSupplier
         private static void ScanRequires(
             PlanetFactory factory, EntityData[] entityPool, int entityId,
             RecipeExecuteData recipeExecuteData, int[] served, int[] incServed, int[] needs,
-            float radius, bool skipInserterFed, ref ScanTotals totals)
+            float radius, bool skipInserterFed, int speedOverride, bool isLab, ref ScanTotals totals)
         {
             if (recipeExecuteData == null || needs == null || served == null) return;
 
@@ -149,8 +166,26 @@ namespace PlanetwideSupplier
             int[] requireCounts = recipeExecuteData.requireCounts;
             if (requireCounts == null) return;
 
-            UnityEngine.Vector3 pos = UnityEngine.Vector3.zero;
+            Vector3 pos = Vector3.zero;
             if (entityPool != null && entityId > 0 && entityId < entityPool.Length) pos = entityPool[entityId].pos;
+
+            // Buffer target replicated from the game's own fill-target
+            // formulas, not just "one recipe batch" - assemblers scale
+            // per-slot by requireCounts[i] (AssemblerComponent.cs:436-452),
+            // labs in produce mode use a flat, differently-shaped target
+            // that is NOT multiplied by requireCounts[i] (LabComponent.cs:498-509).
+            int bufferBatches;
+            if (isLab)
+            {
+                bufferBatches = (recipeExecuteData.timeSpend > 5400000)
+                    ? 6
+                    : (3 * ((speedOverride + 5001) / 10000) + 3);
+            }
+            else
+            {
+                bufferBatches = speedOverride * 180 / recipeExecuteData.timeSpend + 1;
+                if (bufferBatches < 2) bufferBatches = 2;
+            }
 
             bool anyBelowCap = false;
             for (int i = 0; i < needs.Length && i < requireCounts.Length && i < served.Length; i++)
@@ -158,7 +193,8 @@ namespace PlanetwideSupplier
                 int itemId = needs[i];
                 if (itemId == 0) continue;
 
-                int want = requireCounts[i] - served[i];
+                int target = isLab ? bufferBatches : requireCounts[i] * bufferBatches;
+                int want = target - served[i];
                 if (want <= 0) continue;
 
                 anyBelowCap = true;
@@ -167,6 +203,10 @@ namespace PlanetwideSupplier
                 int moved = ProductionSourcing.TryPullFromPlanet(factory, itemId, want, pos, radius, out incMoved);
                 if (moved <= 0) { totals.noStock++; continue; }
 
+                // served/incServed are always allocated as an equal-length
+                // pair (confirmed AssemblerComponent.cs:408-409, LabComponent.cs
+                // equivalent allocation sites), so null/length-checking served
+                // alone is sufficient.
                 served[i] += moved;
                 incServed[i] += incMoved;
                 totals.refilled++;

@@ -114,6 +114,9 @@ namespace PlanetwideSupplier
                 int moved = ProductionSourcing.TryPullFromPlanet(factory, itemId, wantCubes, pos, radius, out incMoved);
                 if (moved <= 0) { totals.noStock++; continue; }
 
+                // matrixServed/matrixIncServed are always allocated/nulled together
+                // as a pair (confirmed LabComponent.cs:405-414, :285-310, :376-377,
+                // :427-428), so null-checking matrixServed alone is sufficient.
                 matrixServed[i] += MatrixServedPerCube * moved;
                 matrixIncServed[i] += MatrixServedPerCube * incMoved;
                 totals.refilled++;
