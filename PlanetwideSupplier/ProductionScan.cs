@@ -47,17 +47,20 @@ namespace PlanetwideSupplier
                 if (GameMain.data == null || GameMain.data.factories == null) return;
 
                 long tick = GameMain.gameTick;
+                int interval = Plugin.ProductionRefillIntervalTicks.Value;
+                if (interval < 1) interval = 1;
+
                 if (tick < _lastScannedTick)
                 {
                     // GameMain.gameTick can go backward/reset relative to our
-                    // last-seen value across a save reload - reset the
-                    // throttle state rather than stalling forever.
-                    _lastScannedTick = long.MinValue;
-                    _lastLogTick = long.MinValue;
+                    // last-seen value across a save reload - rebase onto the
+                    // current tick (not a sentinel like long.MinValue, which
+                    // would overflow the subtraction below and silently stall
+                    // the scan forever) so scanning resumes on this same call.
+                    _lastScannedTick = tick - interval;
+                    _lastLogTick = tick - LogThrottleTicks;
                 }
 
-                int interval = Plugin.ProductionRefillIntervalTicks.Value;
-                if (interval < 1) interval = 1;
                 if (tick - _lastScannedTick < interval) return;
 
                 _lastScannedTick = tick;
