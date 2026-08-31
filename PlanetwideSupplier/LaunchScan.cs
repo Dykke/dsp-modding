@@ -108,11 +108,18 @@ namespace PlanetwideSupplier
 
         private static void ScanFactory(PlanetFactory factory, float radius, ref ScanTotals totals)
         {
+            FactorySystem fs = factory.factorySystem;
+
+            // Most planets in a save have neither an ejector nor a silo -
+            // skip the inserter-index build (an O(inserterCursor) walk plus
+            // a full buffer clear) entirely rather than paying for it on
+            // every factory regardless of whether this scan will use it.
+            if (fs.ejectorCursor <= 1 && fs.siloCursor <= 1) return;
+
             bool skipInserterFed = Plugin.LaunchSkipInserterFedBuildings.Value;
             if (skipInserterFed) LaunchSourcing.BuildInserterIndex(factory, ref _inserterIndex);
 
             EntityData[] entityPool = factory.entityPool;
-            FactorySystem fs = factory.factorySystem;
 
             if (Plugin.LaunchSupplyEjectors.Value)
             {

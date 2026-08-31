@@ -94,6 +94,16 @@ namespace PlanetwideSupplier
             return false;
         }
 
+        // Unlocked by design, not by oversight: when called from
+        // LabResearchSupplyPatch (task 1700, main thread), worker threads
+        // are still running FactorySystemFacilityGameTick_Parallel (task
+        // 1601, no barrier between the two) and can concurrently write the
+        // same StationStore fields via PlanetFactory.InsertInto's locked
+        // path. Every concurrent vanilla writer in that window only
+        // increments count/inc (draining paths live in task 1751, which
+        // IS barriered against 1700) - a lost update can duplicate or lose
+        // a few items but can never drive count/inc negative. Re-verify
+        // this reasoning if this patch's target tick ever changes.
         private static void DrainStation(StationComponent station, int itemId, int want, bool requireSupply, ref int moved, ref int incMoved)
         {
             StationStore[] storage = station.storage;
@@ -134,11 +144,16 @@ namespace PlanetwideSupplier
         /// </summary>
         internal static void BuildInserterIndex(PlanetFactory factory, ref bool[] buffer)
         {
-            int entityCount = factory.entityPool != null ? factory.entityPool.Length : 0;
+            // entityCursor (the next id to allocate), not entityPool.Length
+            // (the array's over-allocated capacity) - sizing and clearing
+            // against the real used range avoids paying a full-capacity
+            // clear on every factory once the buffer has grown to fit the
+            // largest planet seen so far.
+            int entityCount = factory.entityCursor;
             if (buffer == null || buffer.Length < entityCount)
                 buffer = new bool[entityCount];
             else
-                Array.Clear(buffer, 0, buffer.Length);
+                Array.Clear(buffer, 0, entityCount);
 
             FactorySystem fs = factory.factorySystem;
             if (fs == null || fs.inserterPool == null) return;

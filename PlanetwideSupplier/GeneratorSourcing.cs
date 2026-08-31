@@ -219,6 +219,16 @@ namespace PlanetwideSupplier
             return false;
         }
 
+        // Unlocked by design, not by oversight: PowerSystemSupplyPatch's
+        // target (task FactoryPowerSystem = 1301) has no scheduler barrier
+        // before FactoryStationInput (1321), so a worker thread can
+        // concurrently write the same StationStore fields via
+        // StationComponent.UpdateInputSlots (which locks storage on its
+        // own side). That path only increments count/inc - the decrementing
+        // paths (drone/ship dispatch) run in a task barriered against 1301
+        // - so a lost update can duplicate or lose a few items but can
+        // never drive count/inc negative. Re-verify this reasoning if this
+        // patch's target tick ever changes.
         private static void DrainStation(StationComponent station, int itemId, int want, bool requireSupply, ref int moved, ref int incMoved)
         {
             StationStore[] storage = station.storage;

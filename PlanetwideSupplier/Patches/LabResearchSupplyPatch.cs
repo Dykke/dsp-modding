@@ -101,7 +101,7 @@ namespace PlanetwideSupplier
             bool anyBelowCap = false;
             int[] matrixServed = lab.matrixServed;
             int[] matrixIncServed = lab.matrixIncServed;
-            for (int i = 0; i < matrixServed.Length && i < LabComponent.matrixIds.Length; i++)
+            for (int i = 0; i < matrixServed.Length && i < LabComponent.matrixIds.Length && i < matrixIncServed.Length; i++)
             {
                 if (matrixServed[i] >= MatrixServedTarget) continue;
                 anyBelowCap = true;
@@ -115,8 +115,10 @@ namespace PlanetwideSupplier
                 if (moved <= 0) { totals.noStock++; continue; }
 
                 // matrixServed/matrixIncServed are always allocated/nulled together
-                // as a pair (confirmed LabComponent.cs:405-414, :285-310, :376-377,
-                // :427-428), so null-checking matrixServed alone is sufficient.
+                // as a pair in practice (confirmed LabComponent.cs:405-414, :285-310,
+                // :376-377, :427-428) - the loop bound above still checks
+                // matrixIncServed.Length too, since an IndexOutOfRange here would
+                // be caught by Postfix's try/catch and silently abort this tick.
                 matrixServed[i] += MatrixServedPerCube * moved;
                 matrixIncServed[i] += MatrixServedPerCube * incMoved;
                 totals.refilled++;

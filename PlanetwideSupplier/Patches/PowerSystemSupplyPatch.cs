@@ -188,11 +188,16 @@ namespace PlanetwideSupplier
         /// </summary>
         private static void BuildInserterIndex(PlanetFactory factory)
         {
-            int entityCount = factory.entityPool != null ? factory.entityPool.Length : 0;
+            // entityCursor (the next id to allocate), not entityPool.Length
+            // (the array's over-allocated capacity) - sizing and clearing
+            // against the real used range avoids paying a full-capacity
+            // clear on every factory once the buffer has grown to fit the
+            // largest planet seen so far.
+            int entityCount = factory.entityCursor;
             if (_servicedByInserter == null || _servicedByInserter.Length < entityCount)
                 _servicedByInserter = new bool[entityCount];
             else
-                Array.Clear(_servicedByInserter, 0, _servicedByInserter.Length);
+                Array.Clear(_servicedByInserter, 0, entityCount);
 
             FactorySystem fs = factory.factorySystem;
             if (fs == null || fs.inserterPool == null) return;

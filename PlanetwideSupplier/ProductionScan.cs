@@ -108,11 +108,19 @@ namespace PlanetwideSupplier
 
         private static void ScanFactory(PlanetFactory factory, float radius, ref ScanTotals totals)
         {
+            FactorySystem fs = factory.factorySystem;
+
+            // Most planets in a save have neither an assembler-family
+            // building nor a produce-mode lab - skip the inserter-index
+            // build (an O(inserterCursor) walk plus a full buffer clear)
+            // entirely rather than paying for it on every factory
+            // regardless of whether this scan will use it.
+            if (fs.assemblerCursor <= 1 && fs.labCursor <= 1) return;
+
             bool skipInserterFed = Plugin.ProductionSkipInserterFedBuildings.Value;
             if (skipInserterFed) ProductionSourcing.BuildInserterIndex(factory, ref _inserterIndex);
 
             EntityData[] entityPool = factory.entityPool;
-            FactorySystem fs = factory.factorySystem;
 
             AssemblerComponent[] assemblers = fs.assemblerPool;
             if (assemblers != null)
@@ -191,7 +199,7 @@ namespace PlanetwideSupplier
             }
 
             bool anyBelowCap = false;
-            for (int i = 0; i < needs.Length && i < requireCounts.Length && i < served.Length; i++)
+            for (int i = 0; i < needs.Length && i < requireCounts.Length && i < served.Length && i < incServed.Length; i++)
             {
                 int itemId = needs[i];
                 if (itemId == 0) continue;
@@ -207,9 +215,11 @@ namespace PlanetwideSupplier
                 if (moved <= 0) { totals.noStock++; continue; }
 
                 // served/incServed are always allocated as an equal-length
-                // pair (confirmed AssemblerComponent.cs:408-409, LabComponent.cs
-                // equivalent allocation sites), so null/length-checking served
-                // alone is sufficient.
+                // pair in practice (confirmed AssemblerComponent.cs:408-409,
+                // LabComponent.cs equivalent allocation sites) - the loop
+                // bound above still checks incServed.Length too, since an
+                // IndexOutOfRange here would be caught by Tick()'s try/catch
+                // and silently abort the rest of this scan pass.
                 served[i] += moved;
                 incServed[i] += incMoved;
                 totals.refilled++;
