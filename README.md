@@ -21,6 +21,7 @@ published release ZIPs (Thunderstore) are the consumer-facing artifact.
 | [EndlessResources](EndlessResources/) | Planet veins, oil, and ILS/PLS station stock never run dry - covers miners, oil extractors, Icarus hand-mining, and ILS vein collection, plus PlanetMinerFast support. | v1.1.3 |
 | [PlanetwideAmmoSupply](PlanetwideAmmoSupply/) | Auto-restocks turrets and battle bases with ammo and fighters pulled from the planet's logistics network (ILS/PLS), consuming real station stock. Planetwide by default, configurable reach. | v1.0.0 |
 | [PlanetwideGeneratorSupply](PlanetwideGeneratorSupply/) | Auto-refills fuel-burning power generators (thermal, mini fusion, artificial star) from the planet's logistics network (ILS/PLS), consuming real station stock. Planetwide by default, configurable reach. | v1.0.0 |
+| [PlanetwideSupplier](PlanetwideSupplier/) | Auto-refills generators (incl. Ray Receiver Graviton Lens), turrets/battle bases, crafting buildings/Matrix Labs, and EM-Rail Ejectors/Vertical Launching Silos from the planet's logistics network (ILS/PLS). Four independently-toggleable modules in one mod - absorbs PlanetwideGeneratorSupply and PlanetwideAmmoSupply's functionality. | v1.0.0 |
 | [PowerGridIsolator](PowerGridIsolator/) | Tag power poles into numbered isolation groups so they never auto-merge into the main grid, even in wire range. Hotkey or quick-bar toggle, drag-select, works retroactively on existing grids. | v1.0.0 |
 | [StackingPlus](StackingPlus/) | Raises DSP's cargo stacking caps beyond vanilla 4x (sorter output/input, station piler, delivery package), tech-gated and raise-only, plus an optional belt-speed multiplier. Pairs with DSPCalculatorPlus for high-throughput blueprints. | v1.0.0 |
 
@@ -36,11 +37,14 @@ DSPCalculatorPlus automatically plans generated blueprints against
 whatever cap is live - install both, no extra configuration needed on
 either side.
 
-**PlanetwideAmmoSupply + PlanetwideGeneratorSupply** share the same
-logistics-pull pattern: combat structures or fuel-burning generators are
-topped up from ILS/PLS station stock on the planet (real consume model,
-planetwide by default). They are independent of each other and of the
-calculator/stacking pair.
+**PlanetwideAmmoSupply + PlanetwideGeneratorSupply + PlanetwideSupplier**
+share the same logistics-pull pattern: buildings are topped up from
+ILS/PLS station stock on the planet (real consume model, planetwide by
+default). PlanetwideSupplier absorbs both single-purpose mods'
+functionality into one combined mod plus two more modules (crafting
+buildings/Matrix Labs, EM-Rail Ejectors/Vertical Launching Silos) - all
+three stay independently published; do not run PlanetwideSupplier
+alongside either single-purpose mod (it detects and warns if you do).
 
 **EndlessResources** and **PowerGridIsolator** are standalone mods with
 no required companions.
