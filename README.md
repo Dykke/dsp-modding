@@ -20,6 +20,7 @@ published release ZIPs (Thunderstore) are the consumer-facing artifact.
 | [DSPCalculatorPlus](DSPCalculatorPlus/) | Companion for the DSPCalculator mod: force a belt/sorter tier, fix blueprint generation failing on high-throughput items (multi-lane overflow fix), and auto-place power poles over every generated blueprint. Requires DSPCalculator. | v1.0.0 |
 | [EndlessResources](EndlessResources/) | Planet veins, oil, and ILS/PLS station stock never run dry - covers miners, oil extractors, Icarus hand-mining, and ILS vein collection, plus PlanetMinerFast support. | v1.1.3 |
 | [PlanetwideAmmoSupply](PlanetwideAmmoSupply/) | Auto-restocks turrets and battle bases with ammo and fighters pulled from the planet's logistics network (ILS/PLS), consuming real station stock. Planetwide by default, configurable reach. | v1.0.0 |
+| [PlanetwideCollector](PlanetwideCollector/) | Auto-collects crafting-building and standalone-miner output straight into the planet's logistics network (ILS/PLS) - the reverse of PlanetwideSupplier. Only ever credits a station slot already assigned to that item; never overrides a belt. Two independently-toggleable modules. | v1.0.0 |
 | [PlanetwideGeneratorSupply](PlanetwideGeneratorSupply/) | Auto-refills fuel-burning power generators (thermal, mini fusion, artificial star) from the planet's logistics network (ILS/PLS), consuming real station stock. Planetwide by default, configurable reach. | v1.0.0 |
 | [PlanetwideSupplier](PlanetwideSupplier/) | Auto-refills generators (incl. Ray Receiver Graviton Lens), turrets/battle bases, crafting buildings/Matrix Labs, and EM-Rail Ejectors/Vertical Launching Silos from the planet's logistics network (ILS/PLS). Four independently-toggleable modules in one mod - absorbs PlanetwideGeneratorSupply and PlanetwideAmmoSupply's functionality. | v1.0.0 |
 | [PowerGridIsolator](PowerGridIsolator/) | Tag power poles into numbered isolation groups so they never auto-merge into the main grid, even in wire range. Hotkey or quick-bar toggle, drag-select, works retroactively on existing grids. | v1.0.0 |
@@ -45,6 +46,15 @@ functionality into one combined mod plus two more modules (crafting
 buildings/Matrix Labs, EM-Rail Ejectors/Vertical Launching Silos) - all
 three stay independently published; do not run PlanetwideSupplier
 alongside either single-purpose mod (it detects and warns if you do).
+
+**PlanetwideCollector** is the reverse-direction companion to
+PlanetwideSupplier: instead of topping buildings up from station stock,
+it pushes finished crafting/mining output into station stock. The two
+pair naturally (Collector fills stations, Supplier drains them into
+other buildings) but neither requires the other, and there's no overlap
+to conflict on - one only ever reads/decrements building output and
+credits stations, the other only ever reads/decrements station stock
+and credits buildings.
 
 **EndlessResources** and **PowerGridIsolator** are standalone mods with
 no required companions.

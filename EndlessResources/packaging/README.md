@@ -3,6 +3,7 @@
 > Planet veins, oil, and ILS / PLS station stock never run dry - the
 > sources you build on never need re-balancing or replacing.
 
+**Author:** `zicarius`
 **Version:** 1.1.3
 **Game:** Dyson Sphere Program 0.9.27+ and 0.10.33+
 **Loader:** BepInEx 5.4.17+

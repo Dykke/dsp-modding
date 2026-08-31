@@ -4,6 +4,7 @@
 > high-throughput items, and auto-wire every generated blueprint with
 > power poles - DSPCalculator, hands-off.
 
+**Author:** `zicarius`
 **Version:** 1.0.0
 **Game:** Dyson Sphere Program 0.10.x (built against 0.10.34)
 **Loader:** BepInEx 5.4.17+

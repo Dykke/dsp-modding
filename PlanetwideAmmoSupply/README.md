@@ -2,6 +2,7 @@
 
 > Your turrets never run dry - the whole planet restocks them for you.
 
+**Author:** `zicarius`
 **Version:** 1.0.0
 **Game:** Dyson Sphere Program 0.10.x (built against 0.10.34)
 **Loader:** BepInEx 5.4.17+
