@@ -222,6 +222,11 @@ namespace PlanetwideSupplier
             WarnIfPredecessorModsPresent();
         }
 
+        private void Update()
+        {
+            ProductionScan.Tick();
+        }
+
         private void OnDestroy()
         {
             if (harmony != null)
