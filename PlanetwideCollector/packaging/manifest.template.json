@@ -1,0 +1,9 @@
+﻿{
+  "name": "PlanetwideCollector",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/Dykke/dsp-modding",
+  "description": "Auto-collects crafting and standalone-miner output straight into your planet's logistics stations - no belts required.",
+  "dependencies": [
+    "xiaoye97-BepInEx-5.4.17"
+  ]
+}
