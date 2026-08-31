@@ -56,6 +56,14 @@ namespace PlanetwideSupplier
         internal static ConfigEntry<string> AmmoFighterItemFilter;
         internal static ConfigEntry<bool> AmmoVerboseScan;
 
+        internal static ConfigEntry<bool> ProductionEnabled;
+        internal static ConfigEntry<float> ProductionSupplyRadius;
+        internal static ConfigEntry<bool> ProductionNearestStationFirst;
+        internal static ConfigEntry<int> ProductionRefillIntervalTicks;
+        internal static ConfigEntry<bool> ProductionRequireStationSupplyFlag;
+        internal static ConfigEntry<bool> ProductionSkipInserterFedBuildings;
+        internal static ConfigEntry<bool> ProductionVerboseScan;
+
         internal static ConfigEntry<bool> DebugLog;
 
         private Harmony harmony;
@@ -138,6 +146,28 @@ namespace PlanetwideSupplier
                 "Ammo", "VerboseScan", false,
                 "Debug aid (needs DebugLog on): log a periodic scan heartbeat on the active planet (~1 per 5s) showing total/belowCap/refilled/noStock even when nothing moved. Off = only log when ammo actually moves.");
 
+            ProductionEnabled = Config.Bind(
+                "Production", "Enabled", true,
+                "Master switch for crafting-building supply (smelters, assemblers, chemical plants, refineries, Matrix Labs). If false this module is fully inert.");
+            ProductionSupplyRadius = Config.Bind(
+                "Production", "SupplyRadius", 0f,
+                "Max straight-line distance from a building to an eligible station. 0 = planetwide.");
+            ProductionNearestStationFirst = Config.Bind(
+                "Production", "NearestStationFirst", true,
+                "Pull from the closest eligible station first (true) instead of station build order (false).");
+            ProductionRefillIntervalTicks = Config.Bind(
+                "Production", "RefillIntervalTicks", 60,
+                "Game ticks between refill scans. ~60 = 1s.");
+            ProductionRequireStationSupplyFlag = Config.Bind(
+                "Production", "RequireStationSupplyFlag", false,
+                "If true, only pull from station slots set to Supply.");
+            ProductionSkipInserterFedBuildings = Config.Bind(
+                "Production", "SkipInserterFedBuildings", true,
+                "If true, never auto-refill a building that already has any sorter/inserter delivering to it - only top up buildings with no inserter connection at all. Whole-building, not per-slot: a multi-input building with even one fed slot is left alone entirely.");
+            ProductionVerboseScan = Config.Bind(
+                "Production", "VerboseScan", false,
+                "Debug aid (needs DebugLog on): periodic scan heartbeat even when nothing moved.");
+
             PlanetwideSupplierLog.Init(Logger, DebugLog);
             PlanetwideSupplierLog.Info("[config] Generator.Enabled=" + GeneratorEnabled.Value
                 + " SupplyThermal=" + GeneratorSupplyThermal.Value
@@ -162,6 +192,13 @@ namespace PlanetwideSupplier
                 + " NearestStationFirst=" + AmmoNearestStationFirst.Value
                 + " FighterItemFilter=" + AmmoFighterItemFilter.Value
                 + " VerboseScan=" + AmmoVerboseScan.Value);
+            PlanetwideSupplierLog.Info("[config] Production.Enabled=" + ProductionEnabled.Value
+                + " SupplyRadius=" + ProductionSupplyRadius.Value
+                + " RefillIntervalTicks=" + ProductionRefillIntervalTicks.Value
+                + " RequireStationSupplyFlag=" + ProductionRequireStationSupplyFlag.Value
+                + " NearestStationFirst=" + ProductionNearestStationFirst.Value
+                + " SkipInserterFedBuildings=" + ProductionSkipInserterFedBuildings.Value
+                + " VerboseScan=" + ProductionVerboseScan.Value);
 
             harmony = new Harmony(PluginGuid);
             try
@@ -234,6 +271,7 @@ namespace PlanetwideSupplier
                 new[] { "PowerSystem", "GameTick" },
                 new[] { "DefenseSystem", "GameTick" },
                 new[] { "StorageComponent", "AddItem" },
+                new[] { "FactorySystem", "GameTickLabResearchMode" },
             };
             foreach (var t in methods)
             {
@@ -245,6 +283,8 @@ namespace PlanetwideSupplier
                     if (t[0] == "PowerSystem" && t[1] == "GameTick")
                         method = AccessTools.Method(type, t[1], new[] { typeof(long), typeof(bool), typeof(bool), typeof(int) });
                     else if (t[0] == "DefenseSystem" && t[1] == "GameTick")
+                        method = AccessTools.Method(type, t[1], new[] { typeof(long), typeof(bool) });
+                    else if (t[0] == "FactorySystem" && t[1] == "GameTickLabResearchMode")
                         method = AccessTools.Method(type, t[1], new[] { typeof(long), typeof(bool) });
                     else if (t[0] == "StorageComponent" && t[1] == "AddItem")
                         // StorageComponent.AddItem has 6 overloads sharing that name - an
@@ -282,6 +322,13 @@ namespace PlanetwideSupplier
                 new[] { "DefenseSystem", "battleBases" },
                 new[] { "BattleBaseComponent", "storage" },
                 new[] { "StationComponent", "storage" },
+                new[] { "FactorySystem", "assemblerPool" },
+                new[] { "FactorySystem", "assemblerCursor" },
+                new[] { "FactorySystem", "labPool" },
+                new[] { "FactorySystem", "labCursor" },
+                new[] { "AssemblerComponent", "served" },
+                new[] { "AssemblerComponent", "needs" },
+                new[] { "LabComponent", "matrixServed" },
             };
             foreach (var t in fields)
             {
