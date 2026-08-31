@@ -15,6 +15,12 @@ namespace PlanetwideSupplier
         // Vanilla belt/inserter insert stops at 10.
         private const int FuelTarget = 10;
 
+        // Ray Receivers' Graviton Lens catalyst: vanilla's own pickup gate
+        // stops at 72000 catalystPoint (= 20 lenses, each delivery worth
+        // 3600 - confirmed PowerGeneratorComponent.cs:423, :509/:514).
+        private const int CatalystTarget = 72000;
+        private const int CatalystPerLens = 3600;
+
         private const long LogThrottleTicks = 300L;
         private static long _lastLogTick = long.MinValue;
 
@@ -40,6 +46,11 @@ namespace PlanetwideSupplier
             public float nearestSupply;
         }
 
+        private struct CatalystScan
+        {
+            public int total, belowCap, refilled, movedItems, noStock, skippedBelt;
+        }
+
         static void Postfix(PowerSystem __instance, long time, bool isActive, bool multithreaded, int threadOrdinal)
         {
             try
@@ -57,10 +68,15 @@ namespace PlanetwideSupplier
 
                 GenScan scan = RefillGenerators(__instance, factory, Plugin.GeneratorSupplyRadius.Value);
 
+                CatalystScan catalystScan = default(CatalystScan);
+                if (Plugin.GeneratorSupplyGravitonLens.Value)
+                    catalystScan = RefillCatalyst(__instance, factory, Plugin.GeneratorSupplyRadius.Value);
+
                 if (!isActive || !PlanetwideSupplierLog.IsDebugEnabled()) return;
 
                 bool verbose = Plugin.GeneratorVerboseScan.Value;
-                bool somethingHappened = scan.movedItems > 0 || scan.noStock > 0 || scan.skippedInserter > 0;
+                bool somethingHappened = scan.movedItems > 0 || scan.noStock > 0 || scan.skippedInserter > 0
+                    || catalystScan.movedItems > 0 || catalystScan.noStock > 0 || catalystScan.skippedBelt > 0;
                 if ((verbose || somethingHappened) && time - _lastLogTick >= LogThrottleTicks)
                 {
                     _lastLogTick = time;
@@ -76,6 +92,12 @@ namespace PlanetwideSupplier
                         if (scan.belowCap > 0)
                             msg += " nearestStation=" + (scan.nearestSupply < 0f ? "none-on-planet" : scan.nearestSupply.ToString("0"));
                     }
+                    if (verbose || catalystScan.movedItems > 0 || catalystScan.noStock > 0 || catalystScan.skippedBelt > 0)
+                        msg += " lens{"
+                            + (verbose ? "total=" + catalystScan.total + " belowCap=" + catalystScan.belowCap + " " : "")
+                            + "refilled=" + catalystScan.refilled + " items=" + catalystScan.movedItems
+                            + (catalystScan.noStock > 0 ? " noStock=" + catalystScan.noStock : "")
+                            + (catalystScan.skippedBelt > 0 ? " skippedBelt=" + catalystScan.skippedBelt : "") + "}";
                     PlanetwideSupplierLog.Info(msg);
                 }
             }
@@ -178,6 +200,84 @@ namespace PlanetwideSupplier
             }
 
             return r;
+        }
+
+        /// <summary>
+        /// Tops up Ray Receivers' Graviton Lens catalyst slot
+        /// (catalystId/catalystPoint/catalystIncPoint). Unlike fuel, vanilla
+        /// has no inserter/station delivery path for this field - the only
+        /// vanilla writer is PickFrom, pulling from whatever is
+        /// belt-connected to the receiver's own port 0/1 (confirmed via
+        /// decompile: InsertInto has no catalystId branch). Writes
+        /// catalystPoint directly, same as every other field this mod
+        /// touches.
+        /// </summary>
+        private static CatalystScan RefillCatalyst(PowerSystem power, PlanetFactory factory, float radius)
+        {
+            CatalystScan r = default(CatalystScan);
+
+            PowerGeneratorComponent[] pool = power.genPool;
+            if (pool == null) return r;
+
+            bool skipBeltFed = Plugin.GeneratorSkipBeltFedGravitonLens.Value;
+            int cursor = power.genCursor;
+            EntityData[] entityPool = factory.entityPool;
+
+            for (int i = 1; i < cursor; i++)
+            {
+                if (pool[i].id != i) continue;
+                if (pool[i].catalystId <= 0) continue;
+
+                r.total++;
+                if (pool[i].catalystPoint >= CatalystTarget) continue;
+
+                if (skipBeltFed && HasBeltCatalystInput(factory, pool[i].entityId))
+                {
+                    r.skippedBelt++;
+                    continue;
+                }
+
+                r.belowCap++;
+
+                int eid = pool[i].entityId;
+                Vector3 pos = Vector3.zero;
+                if (entityPool != null && eid > 0 && eid < entityPool.Length) pos = entityPool[eid].pos;
+
+                int wantLenses = (CatalystTarget - pool[i].catalystPoint) / CatalystPerLens;
+                if (wantLenses <= 0) continue;
+
+                int incMoved;
+                int moved = GeneratorSourcing.TryPullFromPlanet(factory, pool[i].catalystId, wantLenses, pos, radius, out incMoved);
+                if (moved <= 0) { r.noStock++; continue; }
+
+                pool[i].catalystPoint += CatalystPerLens * moved;
+                pool[i].catalystIncPoint += CatalystPerLens * incMoved;
+                r.refilled++;
+                r.movedItems += moved;
+            }
+
+            return r;
+        }
+
+        /// <summary>
+        /// True if a real belt is physically connected as an input to
+        /// either of this entity's two connector ports - the only way
+        /// vanilla itself ever feeds a Graviton Lens into a Ray Receiver
+        /// (PowerGeneratorComponent.GameTick_Gamma reads both ports the
+        /// same way before calling PickFrom). Not inserter-based, so the
+        /// existing generator inserter-index doesn't cover this case.
+        /// </summary>
+        private static bool HasBeltCatalystInput(PlanetFactory factory, int entityId)
+        {
+            if (entityId <= 0) return false;
+
+            bool isOutput;
+            int otherObjId, otherSlot;
+            factory.ReadObjectConn(entityId, 0, out isOutput, out otherObjId, out otherSlot);
+            if (otherObjId > 0 && !isOutput) return true;
+
+            factory.ReadObjectConn(entityId, 1, out isOutput, out otherObjId, out otherSlot);
+            return otherObjId > 0 && !isOutput;
         }
 
         /// <summary>

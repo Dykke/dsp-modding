@@ -44,6 +44,8 @@ namespace PlanetwideSupplier
         internal static ConfigEntry<string> GeneratorThermalFuelPriority;
         internal static ConfigEntry<bool> GeneratorExcludeProliferatorFuel;
         internal static ConfigEntry<bool> GeneratorSkipInserterFedGenerators;
+        internal static ConfigEntry<bool> GeneratorSupplyGravitonLens;
+        internal static ConfigEntry<bool> GeneratorSkipBeltFedGravitonLens;
 
         internal static ConfigEntry<bool> AmmoEnabled;
         internal static ConfigEntry<bool> AmmoSupplyTurrets;
@@ -124,6 +126,12 @@ namespace PlanetwideSupplier
             GeneratorSkipInserterFedGenerators = Config.Bind(
                 "Generator", "SkipInserterFedGenerators", true,
                 "If true, never auto-refill a generator that already has a sorter/inserter delivering fuel to it - only top up generators with no inserter connection at all.");
+            GeneratorSupplyGravitonLens = Config.Bind(
+                "Generator", "SupplyGravitonLens", true,
+                "Auto-refill Ray Receivers' Graviton Lens catalyst slot from the planet's logistics network. Vanilla only ever fills this via a belt physically connected to the receiver's own port - this setting adds a station-sourced alternative.");
+            GeneratorSkipBeltFedGravitonLens = Config.Bind(
+                "Generator", "SkipBeltFedGravitonLens", true,
+                "If true, never auto-refill a Ray Receiver that already has a belt physically connected to its catalyst input port - only top up receivers with no belt connection there at all.");
 
             AmmoEnabled = Config.Bind(
                 "Ammo", "Enabled", true,
@@ -219,7 +227,9 @@ namespace PlanetwideSupplier
                 + " VerboseScan=" + GeneratorVerboseScan.Value
                 + " ThermalFuelPriority=" + GeneratorThermalFuelPriority.Value
                 + " ExcludeProliferatorFuel=" + GeneratorExcludeProliferatorFuel.Value
-                + " SkipInserterFedGenerators=" + GeneratorSkipInserterFedGenerators.Value);
+                + " SkipInserterFedGenerators=" + GeneratorSkipInserterFedGenerators.Value
+                + " SupplyGravitonLens=" + GeneratorSupplyGravitonLens.Value
+                + " SkipBeltFedGravitonLens=" + GeneratorSkipBeltFedGravitonLens.Value);
             PlanetwideSupplierLog.Info("[config] Ammo.Enabled=" + AmmoEnabled.Value
                 + " SupplyTurrets=" + AmmoSupplyTurrets.Value
                 + " SupplyBattleBases=" + AmmoSupplyBattleBases.Value
