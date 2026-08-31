@@ -1,8 +1,8 @@
-﻿{
+{
   "name": "PlanetwideSupplier",
   "version_number": "1.0.0",
   "website_url": "https://github.com/Dykke/dsp-modding",
-  "description": "Short one-line description shown on the Thunderstore page.",
+  "description": "Auto-refills generators, turrets, factories, launchers, and Ray Receivers from your planet's logistics network - no belts required.",
   "dependencies": [
     "xiaoye97-BepInEx-5.4.17"
   ]
