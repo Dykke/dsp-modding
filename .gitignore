@@ -39,3 +39,7 @@ DSPGAME_Data/
 
 # Local per-machine overrides
 *.local.cfg
+
+# Claude Code subagent-driven-development scratch (ledgers, briefs,
+# review packages) - the record lives in git history, not this dir.
+.superpowers/
